@@ -18,14 +18,18 @@ func providerName(_ provider: Provider) -> String {
     }
 }
 
-func providerImage(_ provider: Provider) -> Image? {
+func providerAssetURL(_ provider: Provider) -> URL? {
     let name = switch provider {
     case .claude: "claude"
     case .chatgpt: "chatgpt"
     case .lunaroute: "lunaroute"
     }
-    guard let url = Bundle.main.url(forResource: name, withExtension: "png")
-        ?? Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Assets"),
+    return Bundle.main.url(forResource: name, withExtension: "png")
+        ?? Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Assets")
+}
+
+func providerImage(_ provider: Provider) -> Image? {
+    guard let url = providerAssetURL(provider),
           let nsImage = NSImage(contentsOf: url) else { return nil }
     return Image(nsImage: nsImage)
 }
@@ -80,7 +84,7 @@ func shortNumber(_ value: Double) -> String {
 
 func capacityHistoryText(_ capacity: LunaRouteCapacity) -> String? {
     var parts: [String] = []
-    if let plan = capacity.plan { parts.append("plan \(plan)") }
+    if let plan = capacity.plan { parts.append("\(plan.capitalized) plan") }
     if let peak = capacity.peak7d { parts.append("peak \(peak)") }
     if let p95 = capacity.p957d { parts.append("p95 \(shortNumber(p95))") }
     if let avg = capacity.avg7d { parts.append("avg \(shortNumber(avg))") }

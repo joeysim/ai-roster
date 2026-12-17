@@ -9,6 +9,15 @@ struct AIUsageApp: App {
 
     init() {
         NSApplication.shared.setActivationPolicy(.accessory)
+        if let directory = ScreenDump.requestedDirectory() {
+            let preview = Preview.service()
+            _service = State(initialValue: preview)
+            Task { @MainActor in
+                await ScreenDump.dump(to: directory, service: preview)
+                exit(0)
+            }
+            return
+        }
         let service = UsageService(
             store: AccountStore(),
             credentials: KeychainCredentialStore(),
@@ -46,21 +55,13 @@ private struct MenuBarLabel: View {
 
     var body: some View {
         let segments = service.barSegments()
-        Group {
-            if segments.isEmpty {
-                Text("AI Usage")
-            } else {
-                HStack(spacing: 3) {
-                    ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                        if index > 0 { Text("·") }
-                        ProviderIcon(provider: segment.provider, size: 13)
-                        Text(segment.value)
-                    }
-                }
-            }
+        if let image = MenuBarTitle.image(for: segments) {
+            Image(nsImage: image)
+                .renderingMode(.template)
+                .accessibilityLabel(service.barTitle())
+        } else {
+            Text("AI Usage")
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(service.barTitle())
     }
 }
 

@@ -19,6 +19,9 @@ open dist/AIUsage.app
 
 Requires macOS 14+ and Xcode command line tools. Tests: `swift test`.
 
+Design review: `swift run AIUsage --render-screens /tmp/screens` writes 2x
+PNGs of the popover, settings window, add-account view and menu bar title.
+
 ## Accounts
 
 On first launch the app imports this Mac's existing logins (Claude Code

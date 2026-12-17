@@ -24,12 +24,19 @@ LunaRoute lane stats when the server exposes them.
 - **Icons.** Menu bar, popover headers and settings rows use each provider's
   own favicon (template-rendered so it reads in light and dark; SF Symbol
   fallback if the asset is missing): `Assets/claude.png`, `chatgpt.png`,
-  `lunaroute.png` in the app bundle's `Contents/Resources`. Menu bar label
-  becomes `icon value · icon value …` from `UsageService.barSegments()` with
-  `barTitle()` as its accessibility label.
+  `lunaroute.png` in the app bundle's `Contents/Resources`. The menu bar
+  title is composed into one template `NSImage` (`MenuBarTitle`) — a custom
+  HStack inside `MenuBarExtra`'s label drew only its first item at intrinsic
+  size — with `barTitle()` as its accessibility label. ChatGPT's favicon is
+  converted to alpha-on-black so template rendering keeps the knot instead
+  of a solid square.
 - **Colors.** Usage bar and percent text are green (≤70%), yellow (70–90%],
-  red (>90%). LunaRoute lane status uses the same mapping
-  (ok/elevated/saturated → green/yellow/red).
+  red (>90%), drawn with a custom capsule `UsageBar` because macOS's linear
+  `ProgressView` ignores `.tint`. LunaRoute lane usage uses the same
+  thresholds (saturated = red).
+- **Design review harness.** `AIUsage --render-screens <dir>` writes 2x
+  snapshots of the popover, settings window, add-account view and menu bar
+  title via offscreen `NSHostingView` windows, then exits.
 - **LunaRoute lanes (`GET /v1/capacity`).** Per the luna-doctor tool's notes,
   the `lr_` key reads the account's capacity at
   `https://api.lunaroute.com/v1/capacity` (`LUNAROUTE-API-KEY` header):

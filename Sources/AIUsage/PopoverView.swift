@@ -129,6 +129,23 @@ private struct AccountRowView: View {
     }
 }
 
+private struct UsageBar: View {
+    let fraction: Double
+    let tint: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.12))
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(4, geo.size.width * min(max(fraction, 0), 1)))
+            }
+        }
+        .frame(height: 6)
+    }
+}
+
 private struct WindowRow: View {
     let window: UsageWindow
 
@@ -141,8 +158,7 @@ private struct WindowRow: View {
                     .font(.caption.monospacedDigit().weight(.medium))
                     .foregroundStyle(usageColor(window.usedPercent))
             }
-            ProgressView(value: min(max(window.usedPercent, 0), 100), total: 100)
-                .tint(usageColor(window.usedPercent))
+            UsageBar(fraction: window.usedPercent / 100, tint: usageColor(window.usedPercent))
             if let resetsAt = window.resetsAt {
                 Text(Format.resetLabel(until: resetsAt, now: Date()))
                     .font(.caption2)
@@ -166,8 +182,7 @@ private struct CapacityView: View {
                         .font(.caption.monospacedDigit().weight(.semibold))
                         .foregroundStyle(tint)
                 }
-                ProgressView(value: Double(min(inUse, max(limit, 1))), total: Double(max(limit, 1)))
-                    .tint(tint)
+                UsageBar(fraction: limit > 0 ? Double(inUse) / Double(limit) : 0, tint: tint)
             } else if let summary = capacityLanesText(capacity) {
                 Text("Lanes: \(summary)").font(.caption)
             }
@@ -198,7 +213,7 @@ private struct StatBars: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer()
-                    Text(Format.percent(share))
+                    Text(share > 0 && share < 1 ? "<1%" : Format.percent(share))
                         .font(.caption2.monospacedDigit())
                 }
             }
