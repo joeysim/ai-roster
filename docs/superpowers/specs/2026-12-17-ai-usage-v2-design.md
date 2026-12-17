@@ -21,34 +21,39 @@ LunaRoute lane stats when the server exposes them.
   or `.credentials.json` under another `CLAUDE_CONFIG_DIR`; ChatGPT →
   `~/.codex/auth.json` or `$CODEX_HOME/auth.json`; LunaRoute → `lr_…` key
   (`lunaroute.access` in `~/.pi/agent/auth.json`).
-- **Icons.** Menu bar and popover headers use SF Symbols per provider:
-  Claude `asterisk`, ChatGPT `hexagon`, LunaRoute `moon.stars`. Menu bar
-  label becomes `icon value · icon value …` from `UsageService.barSegments()`.
-  `barTitle()` stays (`C 62% · …`) for accessibility/tests.
+- **Icons.** Menu bar, popover headers and settings rows use each provider's
+  own favicon (template-rendered so it reads in light and dark; SF Symbol
+  fallback if the asset is missing): `Assets/claude.png`, `chatgpt.png`,
+  `lunaroute.png` in the app bundle's `Contents/Resources`. Menu bar label
+  becomes `icon value · icon value …` from `UsageService.barSegments()` with
+  `barTitle()` as its accessibility label.
 - **Colors.** Usage bar and percent text are green (≤70%), yellow (70–90%],
   red (>90%). LunaRoute lane status uses the same mapping
   (ok/elevated/saturated → green/yellow/red).
-- **LunaRoute lanes.** The `lr_` key's `/v1/usage` has no lane data today.
-  `LunaRouteProvider` additionally calls the hosted MCP server
-  (`https://mcp.lunaroute.com/mcp`): `initialize`, then `tools/call`
-  `get_usage`, and parses the same snapshot the pi-extension expects
-  (`plan.name`, `plan.interactiveLanes`, `plan.backgroundLanes`, `totals`,
-  `status`, `suggestedAction.message`) into `ProviderReading.lanes`
-  (`LunaRouteLanes`). Any MCP failure (unreachable, unknown tool, bad
-  payload) falls back silently to token stats only. Popover shows lanes,
-  status pill, requests/rejected/queued, then tokens + top models.
-  Thread fix: multiple LunaRoute accounts now sum tokens in the bar
-  segment instead of showing the first account's value.
+- **LunaRoute lanes (`GET /v1/capacity`).** Per the luna-doctor tool's notes,
+  the `lr_` key reads the account's capacity at
+  `https://api.lunaroute.com/v1/capacity` (`LUNAROUTE-API-KEY` header):
+  `now { in_use, limit, available, saturated, background { … } }`,
+  `config { plan, priority_lanes, background_lanes }`,
+  `history.last_7d { peak_lanes, avg_lanes, p95_lanes, queued_pct }`.
+  Parsed into `ProviderReading.capacity` (`LunaRouteCapacity`) with the null
+  contract kept: null = unknown (never 0), `limit: 0` = closed pool. The
+  request runs with a 90s timeout and fails open to `nil` (slow tail; the
+  endpoint has been observed at 4–40s). Popover shows `Lanes used N / limit`
+  with the green/yellow/red bar, overflow lanes, plan and 7-day peak/p95/avg/
+  queued, then tokens + top models. Menu bar segment shows `used/limit` when
+  capacity is known, else the summed 7-day tokens. Multiple LunaRoute
+  accounts sum tokens (or lanes when all have capacity).
 
 ## Non-goals
 
-- No live "lanes currently busy" count (not exposed by any endpoint the
-  key can reach; `status` + plan lane counts is what exists).
+- No live "lanes currently busy" count beyond `now.in_use` (what the
+  capacity endpoint reports).
 - No editing account labels, no duplicate detection (still deferred).
 
 ## Decisions
 
 - Settings as its own window rather than an expanded popover section.
-- SF Symbols rather than bundled brand artwork.
-- Fail-open on MCP: lanes are additive; token stats and auth errors keep
+- Provider favicons (template-rendered) rather than SF Symbols.
+- Capacity fetch is fail-open and additive; token stats and auth errors keep
   their existing behavior.

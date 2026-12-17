@@ -10,7 +10,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "AIUsageCore"),
-        .executableTarget(name: "AIUsage", dependencies: ["AIUsageCore"]),
+        .executableTarget(
+            name: "AIUsage",
+            dependencies: ["AIUsageCore"],
+            resources: [.copy("Assets")]
+        ),
         .testTarget(name: "AIUsageCoreTests", dependencies: ["AIUsageCore"]),
     ]
 )

@@ -122,8 +122,18 @@ public final class UsageService {
             case .claude, .chatgpt:
                 value = worstPercent(of: owned)
             case .lunaroute:
-                let tokens = owned.compactMap { readings[$0.id]?.reading?.totalTokens }
-                value = tokens.isEmpty ? "—" : Format.counter(tokens.reduce(0, +))
+                let capacities = owned.compactMap { readings[$0.id]?.reading?.capacity }
+                let pools = capacities.compactMap(\.now)
+                if capacities.count == owned.count, !capacities.isEmpty,
+                   pools.count == capacities.count,
+                   pools.allSatisfy({ $0.inUse != nil && $0.limit != nil }) {
+                    let used = pools.reduce(0) { $0 + ($1.inUse ?? 0) }
+                    let limit = pools.reduce(0) { $0 + ($1.limit ?? 0) }
+                    value = "\(used)/\(limit)"
+                } else {
+                    let tokens = owned.compactMap { readings[$0.id]?.reading?.totalTokens }
+                    value = tokens.isEmpty ? "—" : Format.counter(tokens.reduce(0, +))
+                }
             }
             segments.append(BarSegment(provider: provider, value: value))
         }

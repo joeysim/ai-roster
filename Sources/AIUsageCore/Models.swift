@@ -47,51 +47,68 @@ public struct ProviderReading: Equatable, Sendable {
     public var statGroups: [StatGroup]
     public var totalRequests: Int?
     public var totalTokens: Int?
-    public var lanes: LunaRouteLanes?
+    public var capacity: LunaRouteCapacity?
 
     public init(
         windows: [UsageWindow] = [],
         statGroups: [StatGroup] = [],
         totalRequests: Int? = nil,
         totalTokens: Int? = nil,
-        lanes: LunaRouteLanes? = nil
+        capacity: LunaRouteCapacity? = nil
     ) {
         self.windows = windows
         self.statGroups = statGroups
         self.totalRequests = totalRequests
         self.totalTokens = totalTokens
-        self.lanes = lanes
+        self.capacity = capacity
     }
 }
 
-public struct LunaRouteLanes: Equatable, Sendable {
-    public var planName: String
-    public var interactiveLanes: Int?
+public struct LunaRoutePool: Equatable, Sendable {
+    public var limit: Int?
+    public var inUse: Int?
+    public var available: Int?
+    public var saturated: Bool?
+
+    public init(limit: Int? = nil, inUse: Int? = nil, available: Int? = nil, saturated: Bool? = nil) {
+        self.limit = limit
+        self.inUse = inUse
+        self.available = available
+        self.saturated = saturated
+    }
+}
+
+public struct LunaRouteCapacity: Equatable, Sendable {
+    public var plan: String?
+    public var priorityLanes: Int?
     public var backgroundLanes: Int?
-    public var requests: Int
-    public var rejected: Int
-    public var queuedMs: Double
-    public var status: String
-    public var actionMessage: String?
+    public var now: LunaRoutePool?
+    public var backgroundNow: LunaRoutePool?
+    public var peak7d: Int?
+    public var avg7d: Double?
+    public var p957d: Double?
+    public var queuedPct7d: Double?
 
     public init(
-        planName: String,
-        interactiveLanes: Int? = nil,
+        plan: String? = nil,
+        priorityLanes: Int? = nil,
         backgroundLanes: Int? = nil,
-        requests: Int = 0,
-        rejected: Int = 0,
-        queuedMs: Double = 0,
-        status: String = "unknown",
-        actionMessage: String? = nil
+        now: LunaRoutePool? = nil,
+        backgroundNow: LunaRoutePool? = nil,
+        peak7d: Int? = nil,
+        avg7d: Double? = nil,
+        p957d: Double? = nil,
+        queuedPct7d: Double? = nil
     ) {
-        self.planName = planName
-        self.interactiveLanes = interactiveLanes
+        self.plan = plan
+        self.priorityLanes = priorityLanes
         self.backgroundLanes = backgroundLanes
-        self.requests = requests
-        self.rejected = rejected
-        self.queuedMs = queuedMs
-        self.status = status
-        self.actionMessage = actionMessage
+        self.now = now
+        self.backgroundNow = backgroundNow
+        self.peak7d = peak7d
+        self.avg7d = avg7d
+        self.p957d = p957d
+        self.queuedPct7d = queuedPct7d
     }
 }
 

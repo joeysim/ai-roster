@@ -301,6 +301,30 @@ struct ServiceTests {
         #expect(service.barSegments() == [BarSegment(provider: .lunaroute, value: "42.2M")])
     }
 
+    @Test func barSegmentsShowUsedLanesWhenCapacityKnown() async throws {
+        lunaroute.outcome = .success(ProviderResult(
+            reading: ProviderReading(
+                statGroups: [], totalRequests: 5, totalTokens: 21_113_588,
+                capacity: LunaRouteCapacity(priorityLanes: 10, now: LunaRoutePool(limit: 10, inUse: 3))
+            )
+        ))
+        _ = try importOne(of: .lunaroute, label: "LR")
+        await service.refreshAll()
+        #expect(service.barSegments() == [BarSegment(provider: .lunaroute, value: "3/10")])
+    }
+
+    @Test func barSegmentsFallBackToTokensWhenCapacityNull() async throws {
+        lunaroute.outcome = .success(ProviderResult(
+            reading: ProviderReading(
+                statGroups: [], totalRequests: 5, totalTokens: 21_113_588,
+                capacity: LunaRouteCapacity(now: LunaRoutePool(limit: nil, inUse: nil))
+            )
+        ))
+        _ = try importOne(of: .lunaroute, label: "LR")
+        await service.refreshAll()
+        #expect(service.barSegments() == [BarSegment(provider: .lunaroute, value: "21.1M")])
+    }
+
     @Test func barSegmentsShapePerProvider() async throws {
         _ = try importOne(of: .claude, label: "C1")
         _ = try importOne(of: .chatgpt, label: "G1")

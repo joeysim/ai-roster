@@ -208,7 +208,7 @@ private let lrKeysJSON = """
         account: Account(provider: .lunaroute, label: "LR"),
         credential: Credential(accessToken: "lr_test"), http: http, now: Date()
     )
-    let usageRequests = http.requests.filter { $0.url?.absoluteString.contains("api.lunaroute.com") ?? false }
+    let usageRequests = http.requests.filter { $0.url?.absoluteString.contains("/v1/usage") ?? false }
     #expect(usageRequests.count == 2)
     #expect(usageRequests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer lr_test" })
     #expect(usageRequests.compactMap { $0.url?.absoluteString }.sorted() == [

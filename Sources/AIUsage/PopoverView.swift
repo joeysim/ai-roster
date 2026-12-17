@@ -32,9 +32,12 @@ struct PopoverView: View {
                         let owned = service.accounts.filter { $0.provider == provider }
                         if !owned.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                Label(providerName(provider), systemImage: providerSymbol(provider))
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 5) {
+                                    ProviderIcon(provider: provider, size: 13)
+                                    Text(providerName(provider))
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
                                 ForEach(owned) { account in
                                     AccountRowView(account: account)
                                 }
@@ -86,9 +89,9 @@ private struct AccountRowView: View {
                     ForEach(Array(reading.windows.enumerated()), id: \.offset) { _, window in
                         WindowRow(window: window)
                     }
-                } else if reading.totalTokens != nil || reading.lanes != nil {
-                    if let lanes = reading.lanes {
-                        LanesView(lanes: lanes)
+                } else if reading.totalTokens != nil || reading.capacity != nil {
+                    if let capacity = reading.capacity {
+                        CapacityView(capacity: capacity)
                     }
                     if let tokens = reading.totalTokens, let requests = reading.totalRequests {
                         Text("7-day: \(Format.counter(tokens)) tokens · \(Format.counter(requests)) requests")
@@ -149,42 +152,35 @@ private struct WindowRow: View {
     }
 }
 
-private struct LanesView: View {
-    let lanes: LunaRouteLanes
+private struct CapacityView: View {
+    let capacity: LunaRouteCapacity
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text("Plan: \(lanes.planName)").font(.caption)
-                Spacer()
-                Text(lanes.status.capitalized)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(statusColor(lanes.status))
+        VStack(alignment: .leading, spacing: 3) {
+            if let pool = capacity.now, let inUse = pool.inUse, let limit = pool.limit {
+                let tint = lanesColor(inUse: inUse, limit: limit, saturated: pool.saturated)
+                HStack {
+                    Text("Lanes used").font(.caption)
+                    Spacer()
+                    Text("\(inUse) / \(limit)")
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(tint)
+                }
+                ProgressView(value: Double(min(inUse, max(limit, 1))), total: Double(max(limit, 1)))
+                    .tint(tint)
+            } else if let summary = capacityLanesText(capacity) {
+                Text("Lanes: \(summary)").font(.caption)
             }
-            if let summary = lanesSummary {
-                Text(summary).font(.caption)
+            if let background = capacity.backgroundNow, let inUse = background.inUse,
+               let limit = background.limit, limit > 0 {
+                Text("Overflow lanes: \(inUse) / \(limit)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
-            Text("\(Format.counter(lanes.requests)) requests · \(lanes.rejected) rejected · queued \(queueLabel)")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            if let action = lanes.actionMessage {
-                Text(action).font(.caption2).foregroundStyle(.secondary)
+            if let stats = capacityHistoryText(capacity) {
+                Text(stats).font(.caption2).foregroundStyle(.secondary)
             }
         }
-    }
-
-    private var lanesSummary: String? {
-        var parts: [String] = []
-        if let interactive = lanes.interactiveLanes { parts.append("\(interactive) interactive") }
-        if let background = lanes.backgroundLanes { parts.append("\(background) background") }
-        return parts.isEmpty ? nil : "Lanes: " + parts.joined(separator: " · ")
-    }
-
-    private var queueLabel: String {
-        let ms = lanes.queuedMs
-        if ms >= 60_000 { return "\(Int(ms / 60_000))m \(Int(ms.truncatingRemainder(dividingBy: 60_000) / 1_000))s" }
-        if ms >= 1_000 { return String(format: "%.1fs", ms / 1_000) }
-        return "\(Int(ms))ms"
     }
 }
 

@@ -152,7 +152,7 @@ public struct LunaRouteProvider: UsageProvider {
     public let provider: Provider = .lunaroute
     static let modelURL = URL(string: "https://api.lunaroute.com/v1/usage?group_by=model")!
     static let keyURL = URL(string: "https://api.lunaroute.com/v1/usage?group_by=key")!
-    static let mcpURL = URL(string: "https://mcp.lunaroute.com/mcp")!
+    static let capacityURL = URL(string: "https://api.lunaroute.com/v1/capacity")!
 
     public init() {}
 
@@ -162,7 +162,7 @@ public struct LunaRouteProvider: UsageProvider {
         let modelData = try await Self.get(Self.modelURL, token: credential.accessToken, http: http)
         let keyData = try await Self.get(Self.keyURL, token: credential.accessToken, http: http)
         var reading = try UsageParsing.parseLunaRoute(modelData: modelData, keyData: keyData)
-        reading.lanes = await Self.fetchLanes(token: credential.accessToken, http: http)
+        reading.capacity = await Self.fetchCapacity(token: credential.accessToken, http: http)
         return ProviderResult(reading: reading, credential: nil)
     }
 
@@ -172,63 +172,16 @@ public struct LunaRouteProvider: UsageProvider {
         return data
     }
 
-    /// Best-effort lane snapshot from the hosted MCP `get_usage` tool. Any
-    /// transport, tool or payload failure returns nil — lanes are additive.
-    static func fetchLanes(token: String, http: any HTTPClient) async -> LunaRouteLanes? {
-        func post(_ body: [String: Any], sessionID: String?) async -> (Data, HTTPURLResponse)? {
-            var request = URLRequest(url: mcpURL)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            if let sessionID {
-                request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id")
-            }
-            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-            guard let (data, response) = try? await http.send(request) else { return nil }
-            return (data, response)
-        }
-
-        let initialize: [String: Any] = [
-            "jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": [
-                "protocolVersion": "2025-03-26", "capabilities": [:],
-                "clientInfo": ["name": "AIUsage", "version": "0.1.0"],
-            ],
-        ]
-        guard let (_, initResponse) = await post(initialize, sessionID: nil),
-              (200..<300).contains(initResponse.statusCode) else { return nil }
-        let sessionID = initResponse.value(forHTTPHeaderField: "Mcp-Session-Id")
-        let call: [String: Any] = [
-            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
-            "params": ["name": "get_usage", "arguments": [String: Any]()],
-        ]
-        guard let (data, callResponse) = await post(call, sessionID: sessionID),
-              (200..<300).contains(callResponse.statusCode) else { return nil }
-        return parseMCPUsage(data)
-    }
-
-    /// Extracts the `get_usage` snapshot from a JSON-RPC response, handling
-    /// both plain JSON and SSE (`data: {...}`) envelopes.
-    static func parseMCPUsage(_ data: Data) -> LunaRouteLanes? {
-        let payload: Data
-        if data.first == UInt8(ascii: "{") {
-            payload = data
-        } else {
-            let text = String(decoding: data, as: UTF8.self)
-            let dataLines = text.split(whereSeparator: \.isNewline)
-                .filter { $0.hasPrefix("data:") }
-                .map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            guard let last = dataLines.last,
-                  let decoded = last.data(using: .utf8) else { return nil }
-            payload = decoded
-        }
-        guard let root = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],
-              let result = root["result"] as? [String: Any],
-              let content = result["content"] as? [[String: Any]] else { return nil }
-        let text = content.compactMap { $0["text"] as? String }.joined(separator: "\n")
-        guard let textData = text.data(using: .utf8) else { return nil }
-        return UsageParsing.parseLunaRouteLanes(textData)
+    /// Best-effort lane capacity from `GET /v1/capacity` (the endpoint the
+    /// luna-doctor tool documents: `LUNAROUTE-API-KEY` header, slow tail, so a
+    /// long timeout and fail-open nil). Capacity is additive: token stats and
+    /// auth errors keep their behavior when it fails.
+    static func fetchCapacity(token: String, http: any HTTPClient) async -> LunaRouteCapacity? {
+        var request = URLRequest(url: capacityURL)
+        request.timeoutInterval = 90
+        request.setValue(token, forHTTPHeaderField: "LUNAROUTE-API-KEY")
+        guard let (data, response) = try? await http.send(request),
+              (200..<300).contains(response.statusCode) else { return nil }
+        return UsageParsing.parseLunaRouteCapacity(data)
     }
 }

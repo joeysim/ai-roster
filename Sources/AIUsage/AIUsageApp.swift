@@ -46,17 +46,21 @@ private struct MenuBarLabel: View {
 
     var body: some View {
         let segments = service.barSegments()
-        if segments.isEmpty {
-            Text("AI Usage")
-        } else {
-            HStack(spacing: 3) {
-                ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                    if index > 0 { Text("·") }
-                    Image(systemName: providerSymbol(segment.provider))
-                    Text(segment.value)
+        Group {
+            if segments.isEmpty {
+                Text("AI Usage")
+            } else {
+                HStack(spacing: 3) {
+                    ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
+                        if index > 0 { Text("·") }
+                        ProviderIcon(provider: segment.provider, size: 13)
+                        Text(segment.value)
+                    }
                 }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(service.barTitle())
     }
 }
 

@@ -162,34 +162,51 @@ public enum UsageParsing {
         )
     }
 
-    public static func parseLunaRouteLanes(_ data: Data) -> LunaRouteLanes? {
-        struct Plan: Decodable {
-            var name: String
-            var interactiveLanes: Int?
-            var backgroundLanes: Int?
+    /// Parses `GET /v1/capacity` (envelope `{success, data}`). Every field is
+    /// optional: null means unknown, never zero, and out-of-contract values
+    /// are dropped rather than failing the whole payload.
+    public static func parseLunaRouteCapacity(_ data: Data) -> LunaRouteCapacity? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let block = root["data"] as? [String: Any]
+        else { return nil }
+
+        func isBool(_ any: Any) -> Bool {
+            CFGetTypeID(any as CFTypeRef) == CFBooleanGetTypeID()
         }
-        struct Totals: Decodable {
-            var requests: Double?
-            var rejected: Double?
-            var queuedMs: Double?
+        func number(_ any: Any?) -> Double? {
+            guard let any, !isBool(any), let n = any as? NSNumber else { return nil }
+            return n.doubleValue
         }
-        struct Action: Decodable { var message: String? }
-        struct Snapshot: Decodable {
-            var plan: Plan
-            var totals: Totals?
-            var status: String?
-            var suggestedAction: Action?
+        func integer(_ any: Any?) -> Int? {
+            guard let value = number(any) else { return nil }
+            return Int(value)
         }
-        guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
-        return LunaRouteLanes(
-            planName: snapshot.plan.name,
-            interactiveLanes: snapshot.plan.interactiveLanes,
-            backgroundLanes: snapshot.plan.backgroundLanes,
-            requests: Int(snapshot.totals?.requests ?? 0),
-            rejected: Int(snapshot.totals?.rejected ?? 0),
-            queuedMs: snapshot.totals?.queuedMs ?? 0,
-            status: snapshot.status ?? "unknown",
-            actionMessage: snapshot.suggestedAction?.message
+        func boolean(_ any: Any?) -> Bool? { any as? Bool }
+        func pool(_ any: Any?) -> LunaRoutePool? {
+            guard let dict = any as? [String: Any] else { return nil }
+            return LunaRoutePool(
+                limit: integer(dict["limit"]),
+                inUse: integer(dict["in_use"]),
+                available: integer(dict["available"]),
+                saturated: boolean(dict["saturated"])
+            )
+        }
+
+        let now = block["now"] as? [String: Any]
+        let config = block["config"] as? [String: Any]
+        let history = block["history"] as? [String: Any]
+        let rollup = history?["last_7d"] as? [String: Any]
+
+        return LunaRouteCapacity(
+            plan: config?["plan"] as? String,
+            priorityLanes: integer(config?["priority_lanes"]),
+            backgroundLanes: integer(config?["background_lanes"]),
+            now: now.map { pool($0) } ?? nil,
+            backgroundNow: (now?["background"]).flatMap(pool),
+            peak7d: integer(rollup?["peak_lanes"]),
+            avg7d: number(rollup?["avg_lanes"]),
+            p957d: number(rollup?["p95_lanes"]),
+            queuedPct7d: number(rollup?["queued_pct"])
         )
     }
 

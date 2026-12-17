@@ -3,9 +3,12 @@
 A small macOS menu bar app showing usage across Claude accounts, ChatGPT
 accounts, and LunaRoute.
 
-The menu bar reads e.g. `C 62% · G 40% · LR 21.1M` — worst Claude account
-window, worst ChatGPT account window, LunaRoute 7-day tokens. Click it for the
-per-account breakdown, refresh, and add/remove accounts.
+The menu bar shows each provider's favicon with its headline number:
+Claude and ChatGPT show the worst account window (e.g. `62%`), LunaRoute
+shows used lanes (`3/10`) from its capacity endpoint (or 7-day tokens when
+capacity is unavailable). Click it for the per-account breakdown, the gear
+for the Settings window listing every account, and **Add account** to add
+more.
 
 ## Build and run
 
@@ -24,8 +27,8 @@ accounts, click **Add account** and paste that account's credential:
 
 | Provider | What to paste |
 | --- | --- |
-| Claude | the Claude Code credential JSON: `security find-generic-password -s "Claude Code-credentials" -w` |
-| ChatGPT | the contents of `~/.codex/auth.json` |
+| Claude | the Claude Code credential JSON: `security find-generic-password -s "Claude Code-credentials" -w`, or `~/.claude-work/.credentials.json` after `CLAUDE_CONFIG_DIR=~/.claude-work claude auth login` |
+| ChatGPT | the contents of `~/.codex/auth.json` (or `$CODEX_HOME/auth.json` from another account) |
 | LunaRoute | the `lr_…` key (`lunaroute.access` in `~/.pi/agent/auth.json`) |
 
 Credentials are stored in the login Keychain (service `com.joeysimhon.aiusage`);
@@ -36,6 +39,12 @@ A paste is validated with one live usage call before the account is saved.
 
 - Claude and ChatGPT usage come from the same private endpoints their CLIs
   use; they are undocumented and can change without notice.
+- LunaRoute capacity comes from `GET https://api.lunaroute.com/v1/capacity`
+  (`LUNAROUTE-API-KEY` header), the endpoint the
+  [luna-doctor](https://github.com/jesserobbins/luna-doctor) tool documents:
+  live priority-pool `in_use / limit`, overflow lanes, plan, and 7-day
+  peak/avg/p95/queued. It can take up to ~40s; the app gives it a 90s
+  timeout and falls back to the 7-day token stats when it fails.
 - Usage refreshes on launch, every 5 minutes, and when the popover opens.
   Expired tokens are refreshed automatically where a refresh token exists;
   otherwise the row shows "Re-auth needed".

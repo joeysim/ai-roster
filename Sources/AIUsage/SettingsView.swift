@@ -46,7 +46,10 @@ struct SettingsView: View {
                                     AccountSettingsRow(account: account)
                                 }
                             } header: {
-                                Label(providerName(provider), systemImage: providerSymbol(provider))
+                                HStack(spacing: 5) {
+                                    ProviderIcon(provider: provider, size: 13)
+                                    Text(providerName(provider))
+                                }
                             }
                         }
                     }
@@ -62,8 +65,7 @@ private struct AccountSettingsRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: providerSymbol(account.provider))
-                .frame(width: 20)
+            ProviderIcon(provider: account.provider, size: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.label).fontWeight(.medium)
                 if let key = account.accountKey, !key.isEmpty {
@@ -102,8 +104,8 @@ private struct AccountSettingsRow: View {
         if let window = reading.windows.max(by: { $0.usedPercent < $1.usedPercent }) {
             return "\(window.name) \(Format.percent(window.usedPercent))"
         }
-        if let lanes = reading.lanes, let lanesText = lanesSummary(lanes) {
-            return lanesText
+        if let lanes = capacityLanesText(reading.capacity) {
+            return "Lanes \(lanes)"
         }
         if let tokens = reading.totalTokens {
             return "\(Format.counter(tokens)) tokens"
@@ -115,18 +117,10 @@ private struct AccountSettingsRow: View {
         if let worst = entry?.reading?.windows.map(\.usedPercent).max() {
             return usageColor(worst)
         }
-        if let status = entry?.reading?.lanes?.status {
-            return statusColor(status)
+        if let pool = entry?.reading?.capacity?.now, let inUse = pool.inUse, let limit = pool.limit {
+            return lanesColor(inUse: inUse, limit: limit, saturated: pool.saturated)
         }
         return .primary
-    }
-
-    private func lanesSummary(_ lanes: LunaRouteLanes) -> String? {
-        var parts: [String] = []
-        if let interactive = lanes.interactiveLanes { parts.append("\(interactive) interactive") }
-        if let background = lanes.backgroundLanes { parts.append("\(background) background") }
-        guard !parts.isEmpty else { return nil }
-        return parts.joined(separator: " · ") + " lanes"
     }
 
     @ViewBuilder private var statusView: some View {
