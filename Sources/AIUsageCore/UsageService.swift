@@ -28,6 +28,7 @@ public final class UsageService {
     private let http: any HTTPClient
     private let providers: [Provider: any UsageProvider]
     private let now: @Sendable () -> Date
+    private var refreshTask: Task<Void, Never>?
 
     public init(
         store: AccountStore,
@@ -48,9 +49,18 @@ public final class UsageService {
     }
 
     public func refreshAll() async {
-        for account in accounts {
-            await refresh(account)
+        if let refreshTask {
+            await refreshTask.value
+            return
         }
+        let task = Task { @MainActor in
+            for account in accounts {
+                await refresh(account)
+            }
+            refreshTask = nil
+        }
+        refreshTask = task
+        await task.value
     }
 
     public func addAccount(provider: Provider, pasted: String, label: String?) async throws {
@@ -75,11 +85,19 @@ public final class UsageService {
 
     public func addImported(_ items: [ImportedAccount]) throws {
         guard !items.isEmpty else { return }
-        for item in items {
-            try credentials.save(item.credential, item.account.id)
-        }
         let updated = accounts + items.map(\.account)
         try store.save(updated)
+        var savedIDs: [UUID] = []
+        do {
+            for item in items {
+                try credentials.save(item.credential, item.account.id)
+                savedIDs.append(item.account.id)
+            }
+        } catch {
+            for id in savedIDs { try? credentials.delete(id) }
+            try? store.save(accounts)
+            throw error
+        }
         accounts = updated
         for item in items {
             readings[item.account.id] = AccountReading()
@@ -122,17 +140,20 @@ public final class UsageService {
             let result = try await provider.fetchUsage(
                 account: account, credential: credential, http: http, now: now()
             )
+            guard accounts.contains(where: { $0.id == account.id }) else { return }
             if let rotated = result.credential {
                 try credentials.save(rotated, account.id)
             }
             readings[account.id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
         } catch let error as ProviderError where error == .needsAuth {
+            guard accounts.contains(where: { $0.id == account.id }) else { return }
             readings[account.id] = AccountReading(
                 reading: readings[account.id]?.reading,
                 fetchedAt: readings[account.id]?.fetchedAt,
                 state: .needsAuth
             )
         } catch {
+            guard accounts.contains(where: { $0.id == account.id }) else { return }
             let previous = readings[account.id]
             let missing = previous?.reading == nil
             readings[account.id] = AccountReading(

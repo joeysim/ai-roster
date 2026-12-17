@@ -46,8 +46,12 @@ enum AppBootstrap {
                 chatGPTBlob: readText(home(".codex/auth.json")),
                 lunaRouteKey: readLunaRouteKey()
             )
-            try? service.addImported(items)
-            defaults.set(true, forKey: "didAutoImport")
+            do {
+                try service.addImported(items)
+                defaults.set(true, forKey: "didAutoImport")
+            } catch {
+                // leave the flag false so the next launch retries
+            }
         }
         await service.refreshAll()
     }

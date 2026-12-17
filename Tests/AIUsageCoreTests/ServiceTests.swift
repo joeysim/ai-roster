@@ -16,19 +16,30 @@ private func testJWT(email: String) -> String {
 final class InMemoryCredentialStore: CredentialStore, @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [UUID: Credential] = [:]
+    private var saveCalls = 0
+    var failOnSaveCall: Int?
 
     var all: [UUID: Credential] { lock.withLock { storage } }
 
     func load(_ id: UUID) throws -> Credential? { lock.withLock { storage[id] } }
-    func save(_ credential: Credential, _ id: UUID) throws { lock.withLock { storage[id] = credential } }
+    func save(_ credential: Credential, _ id: UUID) throws {
+        try lock.withLock {
+            saveCalls += 1
+            if saveCalls == failOnSaveCall { throw StoreFailure() }
+            storage[id] = credential
+        }
+    }
     func delete(_ id: UUID) throws { lock.withLock { _ = storage.removeValue(forKey: id) } }
 }
+
+struct StoreFailure: Error {}
 
 final class MockProvider: UsageProvider, @unchecked Sendable {
     let provider: Provider
     private let lock = NSLock()
     private var _outcome: Result<ProviderResult, ProviderError>
     private var _calls: [(Account, Credential)] = []
+    var delay: Duration?
 
     init(provider: Provider, outcome: Result<ProviderResult, ProviderError> = .success(ProviderResult(reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 10)])))) {
         self.provider = provider
@@ -46,6 +57,7 @@ final class MockProvider: UsageProvider, @unchecked Sendable {
         account: Account, credential: Credential, http: any HTTPClient, now: Date
     ) async throws -> ProviderResult {
         lock.withLock { _calls.append((account, credential)) }
+        if let delay { try? await Task.sleep(for: delay) }
         return try outcome.get()
     }
 }
@@ -158,6 +170,42 @@ struct ServiceTests {
     }
 
     // MARK: refreshAll
+
+    @Test func concurrentRefreshAllCallsShareOneFetch() async throws {
+        _ = try importOne(of: .claude, label: "Claude")
+        claude.delay = .milliseconds(100)
+        async let first: Void = service.refreshAll()
+        async let second: Void = service.refreshAll()
+        _ = await (first, second)
+        #expect(claude.calls.count == 1)
+    }
+
+    @Test func removingAccountDuringRefreshLeavesNoTrace() async throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)]),
+            credential: Credential(accessToken: "at-rotated")
+        ))
+        claude.delay = .milliseconds(100)
+        let task = Task { await service.refreshAll() }
+        try await Task.sleep(for: .milliseconds(20))
+        service.removeAccount(account.id)
+        await task.value
+        #expect(service.readings[account.id] == nil)
+        #expect(try credentials.load(account.id) == nil)
+    }
+
+    @Test func addImportedRollsBackWhenCredentialSaveFails() throws {
+        let first = ImportedAccount(account: Account(provider: .claude, label: "C1"), credential: Credential(accessToken: "at-1"))
+        let second = ImportedAccount(account: Account(provider: .chatgpt, label: "G1"), credential: Credential(accessToken: "at-2"))
+        credentials.failOnSaveCall = 2
+        #expect(throws: StoreFailure.self) {
+            try service.addImported([first, second])
+        }
+        #expect(service.accounts.isEmpty)
+        #expect(store.accounts.isEmpty)
+        #expect(credentials.all.isEmpty)
+    }
 
     @Test func refreshAllMarksOk() async throws {
         let account = try importOne(of: .claude, label: "Claude")
