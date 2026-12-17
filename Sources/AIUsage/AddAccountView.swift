@@ -1,0 +1,66 @@
+import SwiftUI
+import AIUsageCore
+
+struct AddAccountView: View {
+    @Environment(UsageService.self) private var service
+    let onDone: () -> Void
+
+    @State private var provider: Provider = .claude
+    @State private var pasted = ""
+    @State private var label = ""
+    @State private var errorMessage: String?
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Add account").font(.headline)
+            Picker("Provider", selection: $provider) {
+                Text("Claude").tag(Provider.claude)
+                Text("ChatGPT").tag(Provider.chatgpt)
+                Text("LunaRoute").tag(Provider.lunaroute)
+            }
+            Text(hint).font(.caption2).foregroundStyle(.secondary)
+            TextEditor(text: $pasted)
+                .font(.system(.caption, design: .monospaced))
+                .frame(height: 90)
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.quaternary))
+            TextField("Label (optional)", text: $label)
+                .textFieldStyle(.roundedBorder)
+            if let errorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(.red)
+            }
+            HStack {
+                Button("Cancel") { onDone() }
+                Spacer()
+                Button(busy ? "Adding…" : "Add") {
+                    Task { await add() }
+                }
+                .disabled(busy || pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(12)
+    }
+
+    private var hint: String {
+        switch provider {
+        case .claude: "Paste the Claude Code credential JSON: security find-generic-password -s \"Claude Code-credentials\" -w"
+        case .chatgpt: "Paste the contents of ~/.codex/auth.json."
+        case .lunaroute: "Paste your lr_… key."
+        }
+    }
+
+    private func add() async {
+        busy = true
+        errorMessage = nil
+        do {
+            try await service.addAccount(
+                provider: provider, pasted: pasted,
+                label: label.isEmpty ? nil : label
+            )
+            onDone()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        busy = false
+    }
+}
