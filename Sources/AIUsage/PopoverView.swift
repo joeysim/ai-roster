@@ -32,7 +32,7 @@ struct PopoverView: View {
                         let owned = service.accounts.filter { $0.provider == provider }
                         if !owned.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(providerTitle(provider))
+                                Label(providerName(provider), systemImage: providerSymbol(provider))
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary)
                                 ForEach(owned) { account in
@@ -48,18 +48,16 @@ struct PopoverView: View {
             HStack {
                 Button("Refresh") { Task { await service.refreshAll() } }
                 Spacer()
+                SettingsLink {
+                    Image(systemName: "gear")
+                }
+                .buttonStyle(.borderless)
+                .help("Settings")
+                .accessibilityLabel("Settings")
                 Button("Add account") { showingAdd = true }
                 Button("Quit") { NSApp.terminate(nil) }
             }
             .padding(10)
-        }
-    }
-
-    private func providerTitle(_ provider: Provider) -> String {
-        switch provider {
-        case .claude: "CLAUDE"
-        case .chatgpt: "CHATGPT"
-        case .lunaroute: "LUNAROUTE"
         }
     }
 }
@@ -88,9 +86,14 @@ private struct AccountRowView: View {
                     ForEach(Array(reading.windows.enumerated()), id: \.offset) { _, window in
                         WindowRow(window: window)
                     }
-                } else if let tokens = reading.totalTokens, let requests = reading.totalRequests {
-                    Text("7-day: \(Format.counter(tokens)) tokens · \(Format.counter(requests)) requests")
-                        .font(.caption)
+                } else if reading.totalTokens != nil || reading.lanes != nil {
+                    if let lanes = reading.lanes {
+                        LanesView(lanes: lanes)
+                    }
+                    if let tokens = reading.totalTokens, let requests = reading.totalRequests {
+                        Text("7-day: \(Format.counter(tokens)) tokens · \(Format.counter(requests)) requests")
+                            .font(.caption)
+                    }
                     if !reading.statGroups.isEmpty {
                         StatBars(groups: reading.statGroups)
                     }
@@ -133,9 +136,10 @@ private struct WindowRow: View {
                 Spacer()
                 Text(Format.percent(window.usedPercent))
                     .font(.caption.monospacedDigit().weight(.medium))
+                    .foregroundStyle(usageColor(window.usedPercent))
             }
             ProgressView(value: min(max(window.usedPercent, 0), 100), total: 100)
-                .tint(tint)
+                .tint(usageColor(window.usedPercent))
             if let resetsAt = window.resetsAt {
                 Text(Format.resetLabel(until: resetsAt, now: Date()))
                     .font(.caption2)
@@ -143,11 +147,44 @@ private struct WindowRow: View {
             }
         }
     }
+}
 
-    private var tint: Color {
-        if window.usedPercent > 90 { return .red }
-        if window.usedPercent > 70 { return .orange }
-        return .accentColor
+private struct LanesView: View {
+    let lanes: LunaRouteLanes
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text("Plan: \(lanes.planName)").font(.caption)
+                Spacer()
+                Text(lanes.status.capitalized)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(statusColor(lanes.status))
+            }
+            if let summary = lanesSummary {
+                Text(summary).font(.caption)
+            }
+            Text("\(Format.counter(lanes.requests)) requests · \(lanes.rejected) rejected · queued \(queueLabel)")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            if let action = lanes.actionMessage {
+                Text(action).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var lanesSummary: String? {
+        var parts: [String] = []
+        if let interactive = lanes.interactiveLanes { parts.append("\(interactive) interactive") }
+        if let background = lanes.backgroundLanes { parts.append("\(background) background") }
+        return parts.isEmpty ? nil : "Lanes: " + parts.joined(separator: " · ")
+    }
+
+    private var queueLabel: String {
+        let ms = lanes.queuedMs
+        if ms >= 60_000 { return "\(Int(ms / 60_000))m \(Int(ms.truncatingRemainder(dividingBy: 60_000) / 1_000))s" }
+        if ms >= 1_000 { return String(format: "%.1fs", ms / 1_000) }
+        return "\(Int(ms))ms"
     }
 }
 

@@ -112,22 +112,36 @@ public final class UsageService {
         try? store.save(remaining)
     }
 
-    public func barTitle() -> String {
-        var segments: [String] = []
+    public func barSegments() -> [BarSegment] {
+        var segments: [BarSegment] = []
         for provider in Provider.allCases {
             let owned = accounts.filter { $0.provider == provider }
             guard !owned.isEmpty else { continue }
+            let value: String
             switch provider {
-            case .claude:
-                segments.append("C " + worstPercent(of: owned))
-            case .chatgpt:
-                segments.append("G " + worstPercent(of: owned))
+            case .claude, .chatgpt:
+                value = worstPercent(of: owned)
             case .lunaroute:
-                let tokens = owned.compactMap { readings[$0.id]?.reading?.totalTokens }.first
-                segments.append("LR " + (tokens.map(Format.counter) ?? "—"))
+                let tokens = owned.compactMap { readings[$0.id]?.reading?.totalTokens }
+                value = tokens.isEmpty ? "—" : Format.counter(tokens.reduce(0, +))
             }
+            segments.append(BarSegment(provider: provider, value: value))
         }
-        return segments.isEmpty ? "AI Usage" : segments.joined(separator: " · ")
+        return segments
+    }
+
+    public func barTitle() -> String {
+        let segments = barSegments()
+        guard !segments.isEmpty else { return "AI Usage" }
+        return segments.map { segment in
+            let letter = switch segment.provider {
+            case .claude: "C"
+            case .chatgpt: "G"
+            case .lunaroute: "LR"
+            }
+            return "\(letter) \(segment.value)"
+        }
+        .joined(separator: " · ")
     }
 
     private func refresh(_ account: Account) async {

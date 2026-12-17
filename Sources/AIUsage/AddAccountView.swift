@@ -19,7 +19,11 @@ struct AddAccountView: View {
                 Text("ChatGPT").tag(Provider.chatgpt)
                 Text("LunaRoute").tag(Provider.lunaroute)
             }
-            Text(hint).font(.caption2).foregroundStyle(.secondary)
+            Text(hint)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $pasted)
                 .font(.system(.caption, design: .monospaced))
                 .frame(height: 90)
@@ -43,9 +47,12 @@ struct AddAccountView: View {
 
     private var hint: String {
         switch provider {
-        case .claude: "Paste the Claude Code credential JSON: security find-generic-password -s \"Claude Code-credentials\" -w"
-        case .chatgpt: "Paste the contents of ~/.codex/auth.json."
-        case .lunaroute: "Paste your lr_… key."
+        case .claude:
+            "Paste the Claude Code credential JSON.\nThis Mac: security find-generic-password -s \"Claude Code-credentials\" -w\nOther account: CLAUDE_CONFIG_DIR=~/.claude-work claude auth login, then paste ~/.claude-work/.credentials.json"
+        case .chatgpt:
+            "Paste the contents of ~/.codex/auth.json (or $CODEX_HOME/auth.json from another account)."
+        case .lunaroute:
+            "Paste your lr_… key (lunaroute.access in ~/.pi/agent/auth.json)."
         }
     }
 

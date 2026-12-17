@@ -30,9 +30,33 @@ struct AIUsageApp: App {
             PopoverView()
                 .environment(service)
         } label: {
-            Text(service.barTitle())
+            MenuBarLabel(service: service)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView()
+                .environment(service)
+        }
+    }
+}
+
+private struct MenuBarLabel: View {
+    let service: UsageService
+
+    var body: some View {
+        let segments = service.barSegments()
+        if segments.isEmpty {
+            Text("AI Usage")
+        } else {
+            HStack(spacing: 3) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
+                    if index > 0 { Text("·") }
+                    Image(systemName: providerSymbol(segment.provider))
+                    Text(segment.value)
+                }
+            }
+        }
     }
 }
 

@@ -162,6 +162,37 @@ public enum UsageParsing {
         )
     }
 
+    public static func parseLunaRouteLanes(_ data: Data) -> LunaRouteLanes? {
+        struct Plan: Decodable {
+            var name: String
+            var interactiveLanes: Int?
+            var backgroundLanes: Int?
+        }
+        struct Totals: Decodable {
+            var requests: Double?
+            var rejected: Double?
+            var queuedMs: Double?
+        }
+        struct Action: Decodable { var message: String? }
+        struct Snapshot: Decodable {
+            var plan: Plan
+            var totals: Totals?
+            var status: String?
+            var suggestedAction: Action?
+        }
+        guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
+        return LunaRouteLanes(
+            planName: snapshot.plan.name,
+            interactiveLanes: snapshot.plan.interactiveLanes,
+            backgroundLanes: snapshot.plan.backgroundLanes,
+            requests: Int(snapshot.totals?.requests ?? 0),
+            rejected: Int(snapshot.totals?.rejected ?? 0),
+            queuedMs: snapshot.totals?.queuedMs ?? 0,
+            status: snapshot.status ?? "unknown",
+            actionMessage: snapshot.suggestedAction?.message
+        )
+    }
+
     private static func parseISO8601(_ string: String?) -> Date? {
         guard let string else { return nil }
         let withFraction = ISO8601DateFormatter()

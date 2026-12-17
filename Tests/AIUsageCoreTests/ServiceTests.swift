@@ -289,4 +289,33 @@ struct ServiceTests {
         _ = try importOne(of: .claude, label: "C")
         #expect(service.barTitle() == "C —")
     }
+
+    @Test func barSegmentsSumMultipleLunaRouteAccounts() async throws {
+        #expect(service.barSegments().isEmpty)
+        lunaroute.outcome = .success(ProviderResult(
+            reading: ProviderReading(statGroups: [], totalRequests: 5, totalTokens: 21_113_588)
+        ))
+        _ = try importOne(of: .lunaroute, label: "LR1")
+        _ = try importOne(of: .lunaroute, label: "LR2")
+        await service.refreshAll()
+        #expect(service.barSegments() == [BarSegment(provider: .lunaroute, value: "42.2M")])
+    }
+
+    @Test func barSegmentsShapePerProvider() async throws {
+        _ = try importOne(of: .claude, label: "C1")
+        _ = try importOne(of: .chatgpt, label: "G1")
+        _ = try importOne(of: .lunaroute, label: "LR")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 62.4)])
+        ))
+        chatgpt.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 40)])
+        ))
+        await service.refreshAll()
+        #expect(service.barSegments() == [
+            BarSegment(provider: .claude, value: "62%"),
+            BarSegment(provider: .chatgpt, value: "40%"),
+            BarSegment(provider: .lunaroute, value: "21.1M"),
+        ])
+    }
 }
