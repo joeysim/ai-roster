@@ -1,0 +1,93 @@
+import AppKit
+import SwiftUI
+import AIUsageCore
+
+@main
+@MainActor
+struct AIUsageApp: App {
+    @State private var service: UsageService
+
+    init() {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let service = UsageService(
+            store: AccountStore(),
+            credentials: KeychainCredentialStore(),
+            http: URLSessionClient(),
+            providers: [ClaudeProvider(), ChatGPTProvider(), LunaRouteProvider()]
+        )
+        _service = State(initialValue: service)
+        Task { @MainActor in
+            await AppBootstrap.run(service: service)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(300))
+                await service.refreshAll()
+            }
+        }
+    }
+
+    var body: some Scene {
+        MenuBarExtra {
+            PopoverView()
+                .environment(service)
+        } label: {
+            Text(service.barTitle())
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+@MainActor
+enum AppBootstrap {
+    static func run(service: UsageService) async {
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: "didAutoImport") {
+            let items = LocalImport.importAll(
+                claudeBlob: readClaudeBlob(),
+                chatGPTBlob: readText(home(".codex/auth.json")),
+                lunaRouteKey: readLunaRouteKey()
+            )
+            do {
+                try service.addImported(items)
+                defaults.set(true, forKey: "didAutoImport")
+            } catch {
+                // leave the flag false so the next launch retries
+            }
+        }
+        await service.refreshAll()
+    }
+
+    static func readClaudeBlob() -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        process.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            return nil
+        }
+        guard process.terminationStatus == 0 else { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func readLunaRouteKey() -> String? {
+        guard let text = readText(home(".pi/agent/auth.json")),
+              let data = text.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let luna = root["lunaroute"] as? [String: Any]
+        else { return nil }
+        return luna["access"] as? String
+    }
+
+    static func readText(_ url: URL) -> String? {
+        try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    static func home(_ relative: String) -> URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(relative)
+    }
+}

@@ -1,0 +1,189 @@
+import Foundation
+import Observation
+
+public enum ReadingState: Equatable, Sendable {
+    case idle, ok, stale, needsAuth, error(String)
+}
+
+public struct AccountReading: Equatable, Sendable {
+    public var reading: ProviderReading?
+    public var fetchedAt: Date?
+    public var state: ReadingState
+
+    public init(reading: ProviderReading? = nil, fetchedAt: Date? = nil, state: ReadingState = .idle) {
+        self.reading = reading
+        self.fetchedAt = fetchedAt
+        self.state = state
+    }
+}
+
+@MainActor
+@Observable
+public final class UsageService {
+    public private(set) var accounts: [Account]
+    public private(set) var readings: [UUID: AccountReading]
+
+    private let store: AccountStore
+    private let credentials: any CredentialStore
+    private let http: any HTTPClient
+    private let providers: [Provider: any UsageProvider]
+    private let now: @Sendable () -> Date
+    private var refreshTask: Task<Void, Never>?
+
+    public init(
+        store: AccountStore,
+        credentials: any CredentialStore,
+        http: any HTTPClient,
+        providers: [any UsageProvider],
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.store = store
+        self.credentials = credentials
+        self.http = http
+        self.providers = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider, $0) })
+        self.now = now
+        self.accounts = store.accounts
+        self.readings = Dictionary(
+            uniqueKeysWithValues: store.accounts.map { ($0.id, AccountReading()) }
+        )
+    }
+
+    public func refreshAll() async {
+        if let refreshTask {
+            await refreshTask.value
+            return
+        }
+        let task = Task { @MainActor in
+            for account in accounts {
+                await refresh(account)
+            }
+            refreshTask = nil
+        }
+        refreshTask = task
+        await task.value
+    }
+
+    public func addAccount(provider: Provider, pasted: String, label: String?) async throws {
+        let provider = try Self.requireProvider(provider, in: providers)
+        let credential = try CredentialParser.parse(pasted: pasted, provider: provider.provider)
+        let trimmedLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let account = Account(
+            provider: provider.provider,
+            label: trimmedLabel.isEmpty ? defaultLabel(for: provider.provider, pasted: pasted) : trimmedLabel,
+            accountKey: credential.accountID
+        )
+        let result = try await provider.fetchUsage(
+            account: account, credential: credential, http: http, now: now()
+        )
+        try credentials.save(result.credential ?? credential, account.id)
+        var updated = accounts
+        updated.append(account)
+        try store.save(updated)
+        accounts = updated
+        readings[account.id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
+    }
+
+    public func addImported(_ items: [ImportedAccount]) throws {
+        guard !items.isEmpty else { return }
+        let updated = accounts + items.map(\.account)
+        try store.save(updated)
+        var savedIDs: [UUID] = []
+        do {
+            for item in items {
+                try credentials.save(item.credential, item.account.id)
+                savedIDs.append(item.account.id)
+            }
+        } catch {
+            for id in savedIDs { try? credentials.delete(id) }
+            try? store.save(accounts)
+            throw error
+        }
+        accounts = updated
+        for item in items {
+            readings[item.account.id] = AccountReading()
+        }
+    }
+
+    public func removeAccount(_ id: UUID) {
+        try? credentials.delete(id)
+        let remaining = accounts.filter { $0.id != id }
+        accounts = remaining
+        readings.removeValue(forKey: id)
+        try? store.save(remaining)
+    }
+
+    public func barTitle() -> String {
+        var segments: [String] = []
+        for provider in Provider.allCases {
+            let owned = accounts.filter { $0.provider == provider }
+            guard !owned.isEmpty else { continue }
+            switch provider {
+            case .claude:
+                segments.append("C " + worstPercent(of: owned))
+            case .chatgpt:
+                segments.append("G " + worstPercent(of: owned))
+            case .lunaroute:
+                let tokens = owned.compactMap { readings[$0.id]?.reading?.totalTokens }.first
+                segments.append("LR " + (tokens.map(Format.counter) ?? "—"))
+            }
+        }
+        return segments.isEmpty ? "AI Usage" : segments.joined(separator: " · ")
+    }
+
+    private func refresh(_ account: Account) async {
+        let provider = providers[account.provider]
+        do {
+            guard let provider else { throw ProviderError.decoding("provider") }
+            guard let credential = try credentials.load(account.id) else {
+                throw ProviderError.needsAuth
+            }
+            let result = try await provider.fetchUsage(
+                account: account, credential: credential, http: http, now: now()
+            )
+            guard accounts.contains(where: { $0.id == account.id }) else { return }
+            if let rotated = result.credential {
+                try credentials.save(rotated, account.id)
+            }
+            readings[account.id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
+        } catch let error as ProviderError where error == .needsAuth {
+            guard accounts.contains(where: { $0.id == account.id }) else { return }
+            readings[account.id] = AccountReading(
+                reading: readings[account.id]?.reading,
+                fetchedAt: readings[account.id]?.fetchedAt,
+                state: .needsAuth
+            )
+        } catch {
+            guard accounts.contains(where: { $0.id == account.id }) else { return }
+            let previous = readings[account.id]
+            let missing = previous?.reading == nil
+            readings[account.id] = AccountReading(
+                reading: previous?.reading,
+                fetchedAt: previous?.fetchedAt,
+                state: missing ? .error(error.localizedDescription) : .stale
+            )
+        }
+    }
+
+    private func worstPercent(of owned: [Account]) -> String {
+        let values = owned.compactMap { account in
+            readings[account.id]?.reading?.windows.map(\.usedPercent).max()
+        }
+        guard let worst = values.max() else { return "—" }
+        return Format.percent(worst)
+    }
+
+    private func defaultLabel(for provider: Provider, pasted: String) -> String {
+        switch provider {
+        case .claude: "Claude"
+        case .chatgpt: UsageParsing.chatGPTEmail(Data(pasted.utf8)) ?? "ChatGPT"
+        case .lunaroute: "LunaRoute"
+        }
+    }
+
+    private static func requireProvider(
+        _ provider: Provider, in providers: [Provider: any UsageProvider]
+    ) throws -> any UsageProvider {
+        guard let found = providers[provider] else { throw ProviderError.decoding("provider") }
+        return found
+    }
+}
