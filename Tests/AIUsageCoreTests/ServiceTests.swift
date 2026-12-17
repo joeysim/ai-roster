@@ -1,0 +1,244 @@
+import Foundation
+import Testing
+@testable import AIUsageCore
+
+private func base64URL(_ s: String) -> String {
+    Data(s.utf8).base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+}
+
+private func testJWT(email: String) -> String {
+    "\(base64URL(#"{"alg":"none"}"#)).\(base64URL(#"{"email":"\#(email)"}"#)).sig"
+}
+
+final class InMemoryCredentialStore: CredentialStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [UUID: Credential] = [:]
+
+    var all: [UUID: Credential] { lock.withLock { storage } }
+
+    func load(_ id: UUID) throws -> Credential? { lock.withLock { storage[id] } }
+    func save(_ credential: Credential, _ id: UUID) throws { lock.withLock { storage[id] = credential } }
+    func delete(_ id: UUID) throws { lock.withLock { _ = storage.removeValue(forKey: id) } }
+}
+
+final class MockProvider: UsageProvider, @unchecked Sendable {
+    let provider: Provider
+    private let lock = NSLock()
+    private var _outcome: Result<ProviderResult, ProviderError>
+    private var _calls: [(Account, Credential)] = []
+
+    init(provider: Provider, outcome: Result<ProviderResult, ProviderError> = .success(ProviderResult(reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 10)])))) {
+        self.provider = provider
+        self._outcome = outcome
+    }
+
+    var outcome: Result<ProviderResult, ProviderError> {
+        get { lock.withLock { _outcome } }
+        set { lock.withLock { _outcome = newValue } }
+    }
+
+    var calls: [(Account, Credential)] { lock.withLock { _calls } }
+
+    func fetchUsage(
+        account: Account, credential: Credential, http: any HTTPClient, now: Date
+    ) async throws -> ProviderResult {
+        lock.withLock { _calls.append((account, credential)) }
+        return try outcome.get()
+    }
+}
+
+@MainActor
+struct ServiceTests {
+    let dir: URL
+    let store: AccountStore
+    let credentials: InMemoryCredentialStore
+    let http: StubHTTP
+    let claude: MockProvider
+    let chatgpt: MockProvider
+    let lunaroute: MockProvider
+    let service: UsageService
+
+    init() {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        store = AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        credentials = InMemoryCredentialStore()
+        http = StubHTTP { _ in (200, "{}") }
+        claude = MockProvider(provider: .claude)
+        chatgpt = MockProvider(provider: .chatgpt)
+        lunaroute = MockProvider(provider: .lunaroute, outcome: .success(ProviderResult(
+            reading: ProviderReading(statGroups: [], totalRequests: 5, totalTokens: 21_113_588)
+        )))
+        service = UsageService(
+            store: store, credentials: credentials, http: http,
+            providers: [claude, chatgpt, lunaroute],
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+    }
+
+    private func importOne(of provider: Provider, label: String, token: String = "at-secret") throws -> Account {
+        let account = Account(provider: provider, label: label)
+        try service.addImported([ImportedAccount(account: account, credential: Credential(accessToken: token))])
+        return account
+    }
+
+    // MARK: AccountStore
+
+    @Test func accountStoreRoundTrip() throws {
+        let url = dir.appendingPathComponent("roundtrip.json")
+        let fresh = AccountStore(fileURL: url)
+        #expect(fresh.accounts.isEmpty)
+        let account = Account(id: UUID(), provider: .claude, label: "Claude", accountKey: "uuid-1")
+        try fresh.save([account])
+        #expect(AccountStore(fileURL: url).accounts == [account])
+    }
+
+    // MARK: LocalImport
+
+    @Test func localImportParsesAllThreeSources() {
+        let claudeBlob = #"{"claudeAiOauth":{"accessToken":"at-1","refreshToken":"rt-1","expiresAt":1797207278483,"accountUuid":"uuid-1"}}"#
+        let chatGPTBlob = """
+        {"tokens":{"id_token":"\(testJWT(email: "alex@example.com"))","access_token":"at-2","refresh_token":"rt-2","account_id":"acct-2"}}
+        """
+        let items = LocalImport.importAll(claudeBlob: claudeBlob, chatGPTBlob: chatGPTBlob, lunaRouteKey: "lr_abc")
+        #expect(items.count == 3)
+        #expect(items[0].account.provider == .claude)
+        #expect(items[0].account.label == "Claude")
+        #expect(items[0].account.accountKey == "uuid-1")
+        #expect(items[1].account.provider == .chatgpt)
+        #expect(items[1].account.label == "alex@example.com")
+        #expect(items[1].account.accountKey == "acct-2")
+        #expect(items[2].account.provider == .lunaroute)
+        #expect(items[2].account.label == "LunaRoute")
+        #expect(items[2].credential.accessToken == "lr_abc")
+    }
+
+    @Test func localImportSkipsMissingAndBadBlobs() {
+        #expect(LocalImport.importAll(claudeBlob: nil, chatGPTBlob: "garbage", lunaRouteKey: "  ").isEmpty)
+    }
+
+    // MARK: addAccount
+
+    @Test func addAccountRejectsBadCredentialAndSavesNothing() async throws {
+        await #expect(throws: ProviderError.self) {
+            try await service.addAccount(provider: .claude, pasted: "not json", label: nil)
+        }
+        #expect(service.accounts.isEmpty)
+        #expect(store.accounts.isEmpty)
+        #expect(credentials.all.isEmpty)
+    }
+
+    @Test func addAccountValidatesPersistsAndSavesRotatedCredential() async throws {
+        let blob = #"{"claudeAiOauth":{"accessToken":"at-old","refreshToken":"rt-old","accountUuid":"uuid-9"}}"#
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)]),
+            credential: Credential(accessToken: "at-rotated", refreshToken: "rt-old", accountID: "uuid-9")
+        ))
+        try await service.addAccount(provider: .claude, pasted: blob, label: nil)
+        let account = try #require(service.accounts.first)
+        #expect(account.label == "Claude")
+        #expect(account.accountKey == "uuid-9")
+        #expect(claude.calls.count == 1)
+        #expect(try credentials.load(account.id)?.accessToken == "at-rotated")
+        #expect(store.accounts == service.accounts)
+        #expect(service.readings[account.id]?.state == .ok)
+        #expect(AccountStore(fileURL: dir.appendingPathComponent("accounts.json")).accounts == service.accounts)
+    }
+
+    // MARK: addImported
+
+    @Test func addImportedSavesWithoutNetwork() throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        #expect(claude.calls.isEmpty)
+        #expect(store.accounts == [account])
+        #expect(try credentials.load(account.id)?.accessToken == "at-secret")
+        #expect(service.readings[account.id]?.state == .idle)
+    }
+
+    // MARK: refreshAll
+
+    @Test func refreshAllMarksOk() async throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)])
+        ))
+        await service.refreshAll()
+        #expect(service.readings[account.id]?.state == .ok)
+        #expect(service.readings[account.id]?.reading?.windows.first?.usedPercent == 33)
+        #expect(service.readings[account.id]?.fetchedAt == Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    @Test func refreshKeepsLastReadingOnNeedsAuth() async throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)])
+        ))
+        await service.refreshAll()
+        claude.outcome = .failure(.needsAuth)
+        await service.refreshAll()
+        #expect(service.readings[account.id]?.state == .needsAuth)
+        #expect(service.readings[account.id]?.reading?.windows.first?.usedPercent == 33)
+    }
+
+    @Test func refreshKeepsLastReadingAsStaleOnError() async throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)])
+        ))
+        await service.refreshAll()
+        claude.outcome = .failure(.http(500))
+        await service.refreshAll()
+        #expect(service.readings[account.id]?.state == .stale)
+        #expect(service.readings[account.id]?.reading?.windows.first?.usedPercent == 33)
+    }
+
+    @Test func refreshErrorStateDoesNotLeakToken() async throws {
+        let account = try importOne(of: .claude, label: "Claude", token: "at-super-secret")
+        claude.outcome = .failure(.http(500))
+        await service.refreshAll()
+        guard case .error(let message) = service.readings[account.id]?.state else {
+            Issue.record("expected error state, got \(String(describing: service.readings[account.id]?.state))")
+            return
+        }
+        #expect(!message.contains("at-super-secret"))
+    }
+
+    // MARK: removeAccount
+
+    @Test func removeAccountDeletesCredentialAndPersists() throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        service.removeAccount(account.id)
+        #expect(service.accounts.isEmpty)
+        #expect(store.accounts.isEmpty)
+        #expect(try credentials.load(account.id) == nil)
+        #expect(service.readings[account.id] == nil)
+    }
+
+    // MARK: barTitle
+
+    @Test func barTitleShowsWorstPercentPerProvider() async throws {
+        _ = try importOne(of: .claude, label: "C1")
+        _ = try importOne(of: .claude, label: "C2")
+        _ = try importOne(of: .chatgpt, label: "G1")
+        _ = try importOne(of: .lunaroute, label: "LR")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [
+                UsageWindow(name: "5-hour", usedPercent: 62.4),
+                UsageWindow(name: "7-day", usedPercent: 24.5),
+            ])
+        ))
+        chatgpt.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 40)])
+        ))
+        await service.refreshAll()
+        #expect(service.barTitle() == "C 62% · G 40% · LR 21.1M")
+    }
+
+    @Test func barTitleEmptyAndUnreadAccounts() throws {
+        #expect(service.barTitle() == "AI Usage")
+        _ = try importOne(of: .claude, label: "C")
+        #expect(service.barTitle() == "C —")
+    }
+}
