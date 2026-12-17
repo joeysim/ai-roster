@@ -24,9 +24,9 @@ LunaRoute usage stats. One click opens a popover with the breakdown.
 - On first launch, auto-import this Mac's existing Claude (Keychain
   `Claude Code-credentials`) and ChatGPT (`~/.codex/auth.json` and
   `~/.pi/agent/auth.json`) logins.
-- Refresh every 5 minutes and on popover open; cached last-good values are
-  shown immediately on launch. A failed refresh keeps the last value marked
-  stale; a 401 marks the row "Re-auth needed" with a paste-new-token action.
+- Refresh on launch, every 5 minutes, and on popover open. A failed refresh
+  keeps the last value (in memory) marked stale; a 401 marks the row
+  "Re-auth needed" (remove and re-add the account).
 
 ## Non-goals
 
