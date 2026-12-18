@@ -14,8 +14,21 @@ private struct RowHeightKey: PreferenceKey {
     }
 }
 
+enum SettingsTab: String, CaseIterable, Hashable {
+    case accounts, general, notifications
+
+    var title: String {
+        switch self {
+        case .accounts: "Accounts"
+        case .general: "General"
+        case .notifications: "Notifications"
+        }
+    }
+}
+
 struct SettingsView: View {
     @Environment(UsageService.self) private var service
+    @State private var tab: SettingsTab = .accounts
     @State private var showingAdd = false
     @State private var renameTarget: Account?
     @State private var renameDraft = ""
@@ -31,10 +44,21 @@ struct SettingsView: View {
                     AddAccountView(onDone: { showingAdd = false })
                 }
             } else {
-                accountsList
+                VStack(alignment: .leading, spacing: 0) {
+                    toolbar
+                    switch tab {
+                    case .accounts:
+                        accountsPane
+                    case .general:
+                        GeneralPane()
+                    case .notifications:
+                        NotificationsPane()
+                    }
+                    Spacer(minLength: 0)
+                }
             }
         }
-        .frame(minWidth: 480, minHeight: 340)
+        .frame(minWidth: 560, minHeight: 500)
         .task { await service.refreshAll() }
         .alert("Rename Account", isPresented: renamePresented) {
             TextField("Label", text: $renameDraft)
@@ -61,41 +85,31 @@ struct SettingsView: View {
         }
     }
 
-    private var renamePresented: Binding<Bool> {
-        Binding(
-            get: { renameTarget != nil },
-            set: { if !$0 { renameTarget = nil } }
-        )
+    private var toolbar: some View {
+        HStack(spacing: 8) {
+            RosterGlyph(size: 16)
+            Text("Settings").font(.system(size: 14, weight: .semibold))
+            Spacer()
+            GlassSegmentedControl(
+                options: SettingsTab.allCases.map { .init(title: $0.title, value: $0) },
+                selection: $tab,
+                fontSize: 11.5
+            )
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
     }
 
-    private var removePresented: Binding<Bool> {
-        Binding(
-            get: { removeTarget != nil },
-            set: { if !$0 { removeTarget = nil } }
-        )
-    }
+    // MARK: Accounts
 
-    private var removeTitle: String {
-        removeTarget.map { "Remove \($0.label)?" } ?? "Remove account?"
-    }
-
-    private var accountsList: some View {
+    private var accountsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 7) {
-                RosterGlyph(size: 16)
-                Text("Accounts").font(.headline)
-                Spacer()
-                Button {
-                    showingAdd = true
-                } label: {
-                    Label("Add account", systemImage: "plus")
-                }
-            }
-            .padding(16)
             if service.accounts.isEmpty {
                 Text("No accounts yet. Add one to start tracking usage.")
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 16)
+                    .padding(.top, 10)
                 Spacer()
             } else {
                 ScrollView {
@@ -106,7 +120,12 @@ struct SettingsView: View {
                                 sectionHeader(provider)
                                 ForEach(Array(owned.enumerated()), id: \.element.id) { index, account in
                                     if index > 0 {
-                                        Divider()
+                                        Rectangle()
+                                            .fill(LinearGradient(
+                                                colors: [.white.opacity(0.16), .white.opacity(0.03)],
+                                                startPoint: .leading, endPoint: .trailing
+                                            ))
+                                            .frame(height: 1)
                                             .padding(.leading, 46)
                                             .padding(.trailing, 8)
                                     }
@@ -114,7 +133,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        Spacer(minLength: 10)
+                        Spacer(minLength: 8)
                     }
                     .padding(.horizontal, 8)
                     .onPreferenceChange(RowHeightKey.self) { heights in
@@ -122,6 +141,13 @@ struct SettingsView: View {
                     }
                 }
             }
+            HStack {
+                Button("＋ Add account") { showingAdd = true }
+                    .buttonStyle(GlassPillButtonStyle(prominent: true))
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
         }
     }
 
@@ -185,7 +211,27 @@ struct SettingsView: View {
             .frame(height: 2.5)
             .padding(.horizontal, 10)
     }
+
+    private var renamePresented: Binding<Bool> {
+        Binding(
+            get: { renameTarget != nil },
+            set: { if !$0 { renameTarget = nil } }
+        )
+    }
+
+    private var removePresented: Binding<Bool> {
+        Binding(
+            get: { removeTarget != nil },
+            set: { if !$0 { removeTarget = nil } }
+        )
+    }
+
+    private var removeTitle: String {
+        removeTarget.map { "Remove \($0.label)?" } ?? "Remove account?"
+    }
 }
+
+// MARK: - Drop delegate
 
 private struct AccountDropDelegate: DropDelegate {
     let targetID: UUID
@@ -219,6 +265,8 @@ private struct AccountDropDelegate: DropDelegate {
         indicator = DropIndicator(targetID: targetID, above: info.location.y < rowHeight / 2)
     }
 }
+
+// MARK: - Account row
 
 private struct AccountSettingsRow: View {
     @Environment(UsageService.self) private var service
@@ -287,10 +335,7 @@ private struct AccountSettingsRow: View {
         }
         .padding(.vertical, 7)
         .padding(.horizontal, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(hovering ? Color.primary.opacity(0.06) : .clear)
-        )
+        .glassHoverRow(hovering)
         .onHover { hovering = $0 }
     }
 
@@ -342,6 +387,151 @@ private struct AccountSettingsRow: View {
             Text("Re-auth needed").font(.caption2).foregroundStyle(.red)
         case .error(let message):
             Text(message).font(.caption2).foregroundStyle(.red).lineLimit(1)
+        }
+    }
+}
+
+// MARK: - Setting row helper
+
+private struct SettingRow<Control: View>: View {
+    let title: String
+    let subtitle: String
+    @ViewBuilder var control: () -> Control
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12.5))
+                Text(subtitle).font(.system(size: 10.5)).foregroundStyle(.tertiary)
+            }
+            Spacer()
+            control()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .glassHoverRow(hovering)
+        .onHover { hovering = $0 }
+    }
+}
+
+// MARK: - General pane
+
+private struct GeneralPane: View {
+    @AppStorage("refreshMinutes") private var refreshMinutes = 5
+    @AppStorage("barShowClaude") private var showClaude = true
+    @AppStorage("barShowChatGPT") private var showChatGPT = true
+    @AppStorage("barShowLunaRoute") private var showLunaRoute = true
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var launchError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SettingRow(
+                title: "Launch at login",
+                subtitle: "Start AI Roster when you log in (SMAppService)"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { launchAtLogin },
+                    set: { setLaunchAtLogin($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+            if let launchError {
+                Text(launchError)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 12)
+            }
+            SettingRow(
+                title: "Show in menu bar",
+                subtitle: "Which providers contribute a reading"
+            ) {
+                HStack(spacing: 10) {
+                    Toggle("Claude", isOn: $showClaude)
+                    Toggle("ChatGPT", isOn: $showChatGPT)
+                    Toggle("LunaRoute", isOn: $showLunaRoute)
+                }
+                .toggleStyle(.checkbox)
+                .font(.system(size: 11.5))
+            }
+            SettingRow(
+                title: "Refresh automatically",
+                subtitle: "Timer cadence; manual refresh is always available"
+            ) {
+                Picker("", selection: $refreshMinutes) {
+                    Text("Every 5 minutes").tag(5)
+                    Text("Every 10 minutes").tag(10)
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 4)
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            try LaunchAtLogin.setEnabled(enabled)
+            launchAtLogin = LaunchAtLogin.isEnabled
+            launchError = nil
+        } catch {
+            launchError = error.localizedDescription
+            launchAtLogin = LaunchAtLogin.isEnabled
+        }
+    }
+}
+
+// MARK: - Notifications pane
+
+private struct NotificationsPane: View {
+    @AppStorage("notifyThresholds") private var notifyThresholds = false
+    @State private var permissionDenied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SettingRow(
+                title: "Notify when an account crosses a threshold",
+                subtitle: "System notification at 70% (yellow) and 90% (red)"
+            ) {
+                Toggle("", isOn: $notifyThresholds)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+            if permissionDenied {
+                Text("Notifications are turned off for AI Roster in System Settings → Notifications.")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+            }
+            SettingRow(
+                title: "Thresholds",
+                subtitle: "Same colours as the usage bars"
+            ) {
+                Text("70% · 90%")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 4)
+        .onChange(of: notifyThresholds) { _, enabled in
+            guard enabled else { return }
+            ThresholdNotifier.requestPermissionIfNeeded { granted in
+                Task { @MainActor in
+                    if granted {
+                        permissionDenied = false
+                    } else {
+                        permissionDenied = true
+                        notifyThresholds = false
+                    }
+                }
+            }
         }
     }
 }

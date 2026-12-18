@@ -17,14 +17,28 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         if window == nil {
             let hosting = NSHostingView(rootView: SettingsView().environment(service))
+            let effect = NSVisualEffectView()
+            effect.material = .underWindowBackground
+            effect.blendingMode = .behindWindow
+            effect.state = .active
+            hosting.translatesAutoresizingMaskIntoConstraints = false
+            effect.addSubview(hosting)
+            NSLayoutConstraint.activate([
+                hosting.topAnchor.constraint(equalTo: effect.topAnchor),
+                hosting.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+                hosting.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+                hosting.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
+            ])
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 540, height: 440),
+                contentRect: NSRect(x: 0, y: 0, width: 580, height: 540),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered,
                 defer: false
             )
             window.title = "AI Roster Settings"
-            window.contentView = hosting
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.contentView = effect
             window.isReleasedWhenClosed = false
             window.center()
             window.delegate = self

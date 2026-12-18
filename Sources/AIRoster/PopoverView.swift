@@ -5,6 +5,8 @@ import AIRosterCore
 struct PopoverView: View {
     @Environment(UsageService.self) private var service
     @AppStorage("sortMode") private var sortModeRaw = "worst"
+    @State private var hoveredRow: UUID?
+    @State private var showRefreshTip = false
 
     var body: some View {
         content
@@ -34,24 +36,40 @@ struct PopoverView: View {
                 Text(updatedText).font(.system(size: 10.5)).foregroundStyle(.tertiary)
             }
             Spacer()
-            Picker("Order", selection: $sortModeRaw) {
-                Text("Worst").tag("worst")
-                Text("Grouped").tag("grouped")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
-            .frame(width: 116)
-            IconButton(systemName: "arrow.clockwise", help: "Refresh") {
+            GlassSegmentedControl(
+                options: [
+                    .init(title: "Worst", value: "worst"),
+                    .init(title: "Grouped", value: "grouped"),
+                ],
+                selection: $sortModeRaw
+            )
+            GlassIconButton(
+                systemName: "arrow.clockwise",
+                help: "Refresh now",
+                spinning: service.isRefreshing,
+                onHover: { inside in
+                    withAnimation(.easeOut(duration: 0.16)) { showRefreshTip = inside }
+                }
+            ) {
                 Task { await service.refreshAll(force: true) }
             }
-            IconButton(systemName: "gearshape", help: "Settings") {
+            GlassIconButton(systemName: "gearshape", help: "Settings") {
                 SettingsWindowController.shared.show(service: service)
             }
         }
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 8)
+        .overlay(alignment: .topTrailing) {
+            if showRefreshTip {
+                Text("Refresh now · auto every \(refreshMinutes) min")
+                    .font(.system(size: 10.5))
+                    .glassBubble(cornerRadius: 11)
+                    .offset(x: -8, y: 40)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+            }
+        }
+        .zIndex(1)
     }
 
     @ViewBuilder private var accountsList: some View {
@@ -71,8 +89,10 @@ struct PopoverView: View {
                     if !owned.isEmpty {
                         providerHeader(provider)
                         ForEach(Array(owned.enumerated()), id: \.element.id) { index, account in
-                            if index > 0 { rowDivider }
-                            DenseAccountRow(account: account, showProvider: false)
+                            if index > 0 {
+                                rowDivider(hidden: isHoverNear(owned[index - 1].id, account.id))
+                            }
+                            DenseAccountRow(account: account, showProvider: false, hoveredRow: $hoveredRow)
                         }
                     }
                 }
@@ -81,15 +101,30 @@ struct PopoverView: View {
             let sorted = service.sortedWorstFirst()
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(sorted.enumerated()), id: \.element.id) { index, account in
-                    if index > 0 { rowDivider }
-                    DenseAccountRow(account: account, showProvider: true)
+                    if index > 0 {
+                        rowDivider(hidden: isHoverNear(sorted[index - 1].id, account.id))
+                    }
+                    DenseAccountRow(account: account, showProvider: true, hoveredRow: $hoveredRow)
                 }
             }
         }
     }
 
-    private var rowDivider: some View {
-        Divider().padding(.leading, 39)
+    private func isHoverNear(_ a: UUID, _ b: UUID) -> Bool {
+        hoveredRow == a || hoveredRow == b
+    }
+
+    private func rowDivider(hidden: Bool) -> some View {
+        Rectangle()
+            .fill(LinearGradient(
+                colors: [.white.opacity(0.16), .white.opacity(0.03)],
+                startPoint: .leading, endPoint: .trailing
+            ))
+            .frame(height: 1)
+            .padding(.leading, 42)
+            .padding(.trailing, 12)
+            .opacity(hidden ? 0 : 1)
+            .animation(.easeOut(duration: 0.12), value: hidden)
     }
 
     private func providerHeader(_ provider: Provider) -> some View {
@@ -100,7 +135,7 @@ struct PopoverView: View {
                 .kerning(0.6)
         }
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 3)
     }
@@ -118,8 +153,8 @@ struct PopoverView: View {
             Button("Add account") {
                 SettingsWindowController.shared.show(service: service)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+            .buttonStyle(GlassPillButtonStyle(prominent: true))
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
@@ -128,16 +163,25 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
+            Text(updatedText).font(.system(size: 10.5)).foregroundStyle(.tertiary)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }
-                .buttonStyle(.plain)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .buttonStyle(GlassPillButtonStyle())
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(.quaternary.opacity(0.4))
-        .overlay(alignment: .top) { Divider() }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(LinearGradient(
+            colors: [.white.opacity(0.09), .white.opacity(0.02)],
+            startPoint: .top, endPoint: .bottom
+        ))
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(LinearGradient(
+                    colors: [.white.opacity(0.16), .white.opacity(0.04)],
+                    startPoint: .leading, endPoint: .trailing
+                ))
+                .frame(height: 1)
+        }
     }
 
     private var updatedText: String {
@@ -146,24 +190,10 @@ struct PopoverView: View {
         }
         return "Updated \(latest.formatted(date: .omitted, time: .shortened))"
     }
-}
 
-private struct IconButton: View {
-    let systemName: String
-    let help: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 12, weight: .medium))
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .foregroundStyle(.secondary)
-        .help(help)
-        .accessibilityLabel(help)
+    private var refreshMinutes: Int {
+        let minutes = UserDefaults.standard.integer(forKey: "refreshMinutes")
+        return minutes > 0 ? minutes : 5
     }
 }
 
@@ -171,6 +201,8 @@ private struct DenseAccountRow: View {
     @Environment(UsageService.self) private var service
     let account: Account
     let showProvider: Bool
+    @Binding var hoveredRow: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let entry = service.readings[account.id]
@@ -205,43 +237,59 @@ private struct DenseAccountRow: View {
                     Text(presentation.value)
                         .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(presentation.color)
+                        .foregroundStyle(presentation.tint.base)
+                        .contentTransition(.numericText())
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.35), value: presentation.value)
                 }
-                UsageBar(fraction: presentation.fraction, tint: presentation.color)
+                UsageBar(
+                    fraction: presentation.fraction,
+                    tint: presentation.tint,
+                    accessibilityText: "\(presentation.value) used"
+                )
                 Text(presentation.meta)
                     .font(.system(size: 10))
                     .foregroundStyle(presentation.metaColor)
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .glassHoverRow(hoveredRow == account.id)
+        .padding(.horizontal, 4)
         .opacity(entry?.state == .stale ? 0.65 : 1)
+        .contentShape(Rectangle())
+        .onHover { inside in
+            if inside {
+                hoveredRow = account.id
+            } else if hoveredRow == account.id {
+                hoveredRow = nil
+            }
+        }
     }
 }
 
 private struct RowPresentation {
     var value: String
     var fraction: Double
-    var color: Color
+    var tint: UsageTint
     var meta: String
     var metaColor: Color
 
     init(account: Account, reading: ProviderReading?, state: ReadingState) {
         value = "—"
         fraction = 0
-        color = .secondary
+        tint = .secondary
         meta = "Not fetched"
         metaColor = .secondary
 
         switch state {
         case .needsAuth:
-            color = .red
+            tint = .red
             meta = "Re-auth needed — remove and re-add in Settings"
             metaColor = .red
             return
         case .error(let message):
-            color = .red
+            tint = .red
             meta = message
             metaColor = .red
             return
@@ -254,7 +302,7 @@ private struct RowPresentation {
         if let worst = reading.windows.max(by: { $0.usedPercent < $1.usedPercent }) {
             value = Format.percent(worst.usedPercent)
             fraction = min(max(worst.usedPercent / 100, 0), 1)
-            color = usageColor(worst.usedPercent)
+            tint = usageTint(worst.usedPercent)
             var text = worst.name
             if let resetsAt = worst.resetsAt {
                 text += " · " + Format.resetLabel(until: resetsAt, now: Date())
@@ -264,7 +312,7 @@ private struct RowPresentation {
                   let inUse = pool.inUse, let limit = pool.limit {
             value = "\(inUse) / \(limit)"
             fraction = limit > 0 ? Double(inUse) / Double(limit) : 0
-            color = lanesColor(inUse: inUse, limit: limit, saturated: pool.saturated)
+            tint = lanesTint(inUse: inUse, limit: limit, saturated: pool.saturated)
             var parts = ["lanes"]
             if let background = capacity.backgroundNow, let bgInUse = background.inUse,
                let bgLimit = background.limit, bgLimit > 0 {
@@ -282,22 +330,5 @@ private struct RowPresentation {
             meta += " · stale"
             metaColor = .yellow
         }
-    }
-}
-
-private struct UsageBar: View {
-    let fraction: Double
-    let tint: Color
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.12))
-                Capsule()
-                    .fill(tint)
-                    .frame(width: max(4, geo.size.width * min(max(fraction, 0), 1)))
-            }
-        }
-        .frame(height: 5)
     }
 }

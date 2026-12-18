@@ -38,7 +38,7 @@ enum ScreenDump {
         ])
         await service.refreshAll()
         await render(PopoverView().environment(service), width: 340, height: nil, to: directory.appendingPathComponent("popover.png"))
-        await render(SettingsView().environment(service), width: 540, height: 470, to: directory.appendingPathComponent("settings.png"))
+        await render(SettingsView().environment(service), width: 580, height: 540, to: directory.appendingPathComponent("settings.png"))
         await render(AddAccountView(onDone: {}).environment(service), width: 360, height: 430, to: directory.appendingPathComponent("add-account.png"))
         if let bar = MenuBarTitle.image(for: service.barSegments()) {
             write2x(bar, to: directory.appendingPathComponent("menubar.png"))

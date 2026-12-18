@@ -453,6 +453,21 @@ struct ServiceTests {
         #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["C", "B", "A"])
     }
 
+    @Test func isRefreshingTogglesAndCycleCallbackFires() async throws {
+        _ = try importOne(of: .claude, label: "C")
+        claude.delay = .milliseconds(120)
+        final class Counter: @unchecked Sendable { var value = 0 }
+        let fired = Counter()
+        service.onCycleComplete = { fired.value += 1 }
+        #expect(service.isRefreshing == false)
+        let task = Task { await service.refreshAll() }
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(service.isRefreshing == true)
+        await task.value
+        #expect(service.isRefreshing == false)
+        #expect(fired.value == 1)
+    }
+
     // MARK: removeAccount
 
     @Test func removeAccountDeletesCredentialAndPersists() throws {

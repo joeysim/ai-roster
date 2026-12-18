@@ -27,10 +27,15 @@ struct AIRosterApp: App {
             throttle: FileThrottleStore()
         )
         _service = State(initialValue: service)
+        service.onCycleComplete = { [weak service] in
+            if let service { ThresholdNotifier.evaluate(service) }
+        }
         Task { @MainActor in
             await AppBootstrap.run(service: service)
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(300), tolerance: .seconds(60))
+                let stored = UserDefaults.standard.integer(forKey: "refreshMinutes")
+                let minutes = stored > 0 ? stored : 5
+                try? await Task.sleep(for: .seconds(minutes * 60), tolerance: .seconds(60))
                 await service.refreshAll()
             }
         }
@@ -64,7 +69,7 @@ private struct MenuBarLabel: View {
     let service: UsageService
 
     var body: some View {
-        let segments = service.barSegments()
+        let segments = service.barSegments().filter { providerVisible($0.provider) }
         if let image = MenuBarTitle.image(for: segments) {
             Image(nsImage: image)
                 .renderingMode(.template)
@@ -72,6 +77,15 @@ private struct MenuBarLabel: View {
         } else {
             Text("AI Roster")
         }
+    }
+}
+
+private func providerVisible(_ provider: Provider) -> Bool {
+    let defaults = UserDefaults.standard
+    switch provider {
+    case .claude: return defaults.object(forKey: "barShowClaude") as? Bool ?? true
+    case .chatgpt: return defaults.object(forKey: "barShowChatGPT") as? Bool ?? true
+    case .lunaroute: return defaults.object(forKey: "barShowLunaRoute") as? Bool ?? true
     }
 }
 

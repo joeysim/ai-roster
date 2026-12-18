@@ -22,6 +22,10 @@ public struct AccountReading: Equatable, Sendable {
 public final class UsageService {
     public private(set) var accounts: [Account]
     public private(set) var readings: [UUID: AccountReading]
+    public private(set) var isRefreshing = false
+    /// Called on the main actor after every refresh cycle (used by the app
+    /// for threshold notifications).
+    public var onCycleComplete: (@MainActor () -> Void)?
 
     private let store: AccountStore
     private let credentials: any CredentialStore
@@ -74,12 +78,15 @@ public final class UsageService {
             return
         }
         let task = Task { @MainActor in
+            isRefreshing = true
             for account in target {
                 await refresh(account, force: force)
             }
+            isRefreshing = false
             refreshTask = nil
             // One throttle write per refresh cycle instead of one per account/outcome.
             persistThrottle()
+            onCycleComplete?()
         }
         refreshTask = task
         await task.value
