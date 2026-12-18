@@ -1,0 +1,36 @@
+# Contributing
+
+Thanks for taking a look! Issues and pull requests are welcome.
+
+## Ground rules
+
+- Core behavior gets a failing test first in `Tests/AIUsageCoreTests`
+  (Swift Testing). `swift test` must pass.
+- No third-party dependencies — system frameworks only.
+- No logging, telemetry, or analytics. Secrets (tokens/keys) stay in the
+  Keychain vault and never appear in `accounts.json`, logs, or error text.
+- Be polite to providers: respect the throttle (min gap + 429 backoff) — don't
+  add polling that fires on UI events without a gate.
+- Fixtures and docs must not contain real emails, tokens, or account/org ids
+  (use `alex@example.com` and fake tokens).
+- See `AGENTS.md` for the project conventions and layout.
+
+## Before opening a PR
+
+```bash
+swift test
+swift build
+bash scripts/bundle.sh
+```
+
+If you changed something visual, run
+`swift run AIUsage --render-screens /tmp/shots` and attach the PNGs.
+
+## Adding a provider
+
+Add a `UsageProvider` in `Sources/AIUsageCore/Providers.swift`, parsing in
+`Parsing.swift`, models in `Models.swift`, tests with stubbed HTTP in
+`Tests/AIUsageCoreTests`, and wire it into `AIUsageApp` and the UI
+(`ProviderStyle` for the favicon, `Provider` enum). Keep the provider's
+credential parse in `CredentialParser` and validate accounts with one live call
+before saving.
