@@ -75,14 +75,18 @@
     background: linear-gradient(180deg, #fff, #e7e7ee); }
   .btn.primary:hover { background: linear-gradient(180deg, #fff, #f4f4f8); }
   .meta { color: var(--text-3); font-size: 13px; margin-top: 14px; }
-  .shots { display: flex; gap: 28px; justify-content: center; align-items: flex-start; margin: 46px 0 10px; flex-wrap: wrap; }
-  .shots img { border-radius: 22px; border: 1px solid rgba(255,255,255,.22);
+  .shots { display: grid; grid-template-columns: 340px 520px; gap: 28px;
+    justify-content: center; align-items: end; margin: 46px auto 10px; }
+  .shots img { display: block; width: 100%; height: auto; border-radius: 22px;
+    border: 1px solid rgba(255,255,255,.22);
     box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.4); }
-  .shots .pop { width: 340px; }
-  .shots .settings { width: 520px; margin-top: 30px; }
+  @media (max-width: 940px) {
+    .shots { grid-template-columns: minmax(0, 340px); justify-items: center; align-items: center; }
+  }
   h2 { font-size: 30px; font-weight: 680; letter-spacing: -.02em; text-align: center; margin: 84px 0 8px; }
   .sub { text-align: center; color: var(--text-2); margin: 0 auto 34px; max-width: 560px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: stretch; }
+  .card { display: flex; flex-direction: column; }
   .card {
     padding: 20px 20px 18px; border-radius: 18px; border: 1px solid var(--stroke);
     background: linear-gradient(170deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
@@ -93,7 +97,7 @@
   .card p { margin: 0; color: var(--text-2); font-size: 14px; }
   .pillrow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
   .pill { font-size: 12.5px; color: var(--text-2); border: 1px solid var(--stroke); border-radius: 999px; padding: 4px 12px; background: rgba(255,255,255,.05); }
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; counter-reset: s; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: stretch; counter-reset: s; }
   .step { padding: 18px 20px; border-radius: 18px; border: 1px solid var(--stroke); background: rgba(255,255,255,.05); }
   .step::before { counter-increment: s; content: counter(s); display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 99px; background: rgba(255,255,255,.16); font-size: 12px; font-weight: 700; margin-bottom: 10px; }
   .step b { display: block; margin-bottom: 2px; }
