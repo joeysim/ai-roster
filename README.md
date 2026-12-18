@@ -34,10 +34,19 @@ accounts, click **Add account** and paste that account's credential:
 | ChatGPT | the contents of `~/.codex/auth.json` (or `$CODEX_HOME/auth.json` from another account) |
 | LunaRoute | the `lr_…` key (`lunaroute.access` in `~/.pi/agent/auth.json`) |
 
-Credentials are stored in the login Keychain (service `com.joeysimhon.aiusage`);
-account labels live in `~/Library/Application Support/AIUsage/accounts.json`.
-A paste is validated with one live usage call before the account is saved.
-Rename or remove an account from the `⋯` menu in Settings.
+Credentials are stored in the login Keychain (service `com.joeysimhon.aiusage`)
+in a single vault item; account labels live in
+`~/Library/Application Support/AIUsage/accounts.json`. A paste is validated
+with one live usage call before the account is saved. Rename or remove an
+account from the `⋯` menu in Settings.
+
+**Keychain password prompts.** macOS prompts once per Keychain item the first
+time a new build reads it. `scripts/bundle.sh` signs ad-hoc by default, which
+changes the code signature every rebuild, so "Always Allow" is reset per
+build — with the single vault item that is one prompt (not one per account).
+To keep "Always Allow" across rebuilds, sign with a stable identity: set
+`SIGN_IDENTITY="Your Cert"` or have any code-signing identity in the login
+keychain (the script picks the first one automatically).
 
 ## Notes
 
