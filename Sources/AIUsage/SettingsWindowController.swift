@@ -6,7 +6,7 @@ import AIUsageCore
 /// this accessory (menu-bar-only) app, so the settings window is managed
 /// directly: created once, activated and brought to front on demand.
 @MainActor
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     static let shared = SettingsWindowController()
     private var window: NSWindow?
 
@@ -27,9 +27,17 @@ final class SettingsWindowController {
             window.contentView = hosting
             window.isReleasedWhenClosed = false
             window.center()
+            window.delegate = self
             self.window = window
+        }
+        if let window, !window.isVisible {
+            AppActivation.shared.windowShown()
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        AppActivation.shared.windowHidden()
     }
 }

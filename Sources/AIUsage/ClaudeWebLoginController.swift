@@ -18,6 +18,7 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
     private var onConnected: ((String, String?, String?) -> Void)?
     private var detected: (sessionKey: String, orgID: String?, email: String?)?
     private var checkID = 0
+    private var countedVisible = false
     private var popups: [(window: NSWindow, webView: WKWebView)] = []
 
     private func makeWebView(configuration: WKWebViewConfiguration, frame: NSRect = .zero) -> WKWebView {
@@ -72,9 +73,22 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
         detected = nil
         updateStatus(signedInAs: nil)
         let window = ensureWindow()
+        if !countedVisible {
+            countedVisible = true
+            AppActivation.shared.windowShown()
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         webView?.load(URLRequest(url: URL(string: "https://claude.ai/login")!))
+    }
+
+    /// Hide (never close/deallocate mid-callback) and give up our Cmd-Tab slot.
+    private func hideWindow() {
+        window?.orderOut(nil)
+        if countedVisible {
+            countedVisible = false
+            AppActivation.shared.windowHidden()
+        }
     }
 
     private func ensureWindow() -> NSWindow {
@@ -140,7 +154,7 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
         guard let detected, let callback = onConnected else { return }
         onConnected = nil
         self.detected = nil
-        window?.orderOut(nil)
+        hideWindow()
         callback(detected.sessionKey, detected.orgID, detected.email)
     }
 
@@ -170,6 +184,10 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
     func windowWillClose(_ notification: Notification) {
         onConnected = nil
         detected = nil
+        if countedVisible {
+            countedVisible = false
+            AppActivation.shared.windowHidden()
+        }
     }
 
     /// True for claude.ai and its subdomains only ("evilclaude.ai" is not).
