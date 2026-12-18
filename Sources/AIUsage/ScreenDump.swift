@@ -16,11 +16,19 @@ enum ScreenDump {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? service.addImported([
             ImportedAccount(
-                account: Account(provider: .claude, label: "Claude"),
+                account: Account(provider: .claude, label: "Personal"),
+                credential: Credential(accessToken: "at")
+            ),
+            ImportedAccount(
+                account: Account(provider: .claude, label: "Work"),
                 credential: Credential(accessToken: "at")
             ),
             ImportedAccount(
                 account: Account(provider: .chatgpt, label: "alex@example.com"),
+                credential: Credential(accessToken: "at")
+            ),
+            ImportedAccount(
+                account: Account(provider: .chatgpt, label: "Work"),
                 credential: Credential(accessToken: "at")
             ),
             ImportedAccount(
@@ -29,8 +37,8 @@ enum ScreenDump {
             ),
         ])
         await service.refreshAll()
-        await render(PopoverView().environment(service), size: NSSize(width: 340, height: 600), to: directory.appendingPathComponent("popover.png"))
-        await render(SettingsView().environment(service), size: NSSize(width: 520, height: 380), to: directory.appendingPathComponent("settings.png"))
+        await render(PopoverView().environment(service), size: NSSize(width: 340, height: 620), to: directory.appendingPathComponent("popover.png"))
+        await render(SettingsView().environment(service), size: NSSize(width: 540, height: 420), to: directory.appendingPathComponent("settings.png"))
         await render(AddAccountView(onDone: {}).environment(service), size: NSSize(width: 360, height: 430), to: directory.appendingPathComponent("add-account.png"))
         if let bar = MenuBarTitle.image(for: service.barSegments()) {
             write(bar, to: directory.appendingPathComponent("menubar.png"))

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Usage — UI mock v4 (TasteLab direction)</title>
+<style>
+  :root {
+    --page:#141414; --panel:#232323; --panel-2:#2c2c2c; --text:#f2f2f2; --text-2:#a6a6a6; --text-3:#808080;
+    --stroke:rgba(255,255,255,.09); --stroke-strong:rgba(255,255,255,.16);
+    --green:#2fbf4f; --yellow:#d9a400; --red:#ff453a; --track:rgba(255,255,255,.12);
+    --shadow:0 18px 50px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+    --menubar:rgba(30,30,30,.92);
+  }
+  [data-theme="light"] {
+    --page:#e8e8ec; --panel:#ffffff; --panel-2:#f2f2f3; --text:#1d1d1f; --text-2:#67676c; --text-3:#838389;
+    --stroke:rgba(0,0,0,.09); --stroke-strong:rgba(0,0,0,.16);
+    --green:#1f8a3a; --yellow:#a85b00; --red:#d70015; --track:rgba(0,0,0,.10);
+    --shadow:0 18px 50px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.12);
+    --menubar:rgba(245,245,247,.95);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 40px 80px; background:var(--page); color:var(--text);
+    font:13px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif; -webkit-font-smoothing:antialiased; }
+  h1 { font-size:20px; font-weight:650; letter-spacing:-.01em; margin:0; }
+  .lede { color:var(--text-2); margin:6px 0 24px; max-width:820px; }
+  .toolbar { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+  .segments { display:inline-flex; background:var(--panel-2); border:1px solid var(--stroke); border-radius:8px; padding:2px; gap:2px; }
+  .segments button { border:0; background:transparent; color:var(--text-2); font:inherit; font-size:12px; padding:4px 10px; border-radius:6px; cursor:pointer; }
+  .segments button.on { background:var(--panel); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.25); }
+  .grid { display:flex; flex-wrap:wrap; gap:44px; align-items:flex-start; }
+  .screen { display:flex; flex-direction:column; gap:10px; }
+  .screen > .caption { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--text-3); }
+  .num { font-variant-numeric:tabular-nums; }
+  .muted { color:var(--text-2); }
+
+  /* favicon as alpha mask, monochrome like template rendering */
+  .picon { display:inline-block; width:14px; height:14px; flex:none; background-color:currentColor;
+    -webkit-mask:var(--icon) center/contain no-repeat; mask:var(--icon) center/contain no-repeat; }
+  .picon.sm { width:11px; height:11px; }
+  .claude { --icon:url(assets/claude.png); }
+  .chatgpt { --icon:url(assets/chatgpt.png); }
+  .lunaroute { --icon:url(assets/lunaroute.png); }
+
+  /* menu bar */
+  .menubar { display:flex; align-items:center; justify-content:space-between; width:560px; height:30px; padding:0 14px;
+    border-radius:8px; background:var(--menubar); color:var(--text); border:1px solid var(--stroke); box-shadow:var(--shadow); font-size:12.5px; }
+  .menubar .left { font-weight:600; }
+  .menubar .items { display:flex; align-items:center; gap:14px; }
+  .mb-item { display:inline-flex; align-items:center; gap:4px; }
+
+  /* popover chrome */
+  .popover { width:340px; background:var(--panel); border-radius:14px; border:1px solid var(--stroke);
+    box-shadow:var(--shadow); overflow:hidden; color:var(--text); }
+  .head { display:flex; align-items:center; gap:6px; padding:10px 12px 8px; }
+  .title { font-size:13px; font-weight:650; letter-spacing:-.01em; }
+  .sub { font-size:10.5px; color:var(--text-3); margin-top:1px; }
+  .spacer { flex:1; }
+  .iconbtn { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:6px;
+    background:transparent; color:var(--text-2); cursor:pointer; }
+  .iconbtn:hover { background:var(--panel-2); color:var(--text); }
+  .iconbtn svg { width:14px; height:14px; }
+  .seg { display:inline-flex; background:var(--panel-2); border:1px solid var(--stroke); border-radius:7px; padding:1.5px; gap:1.5px; }
+  .seg button { border:0; background:transparent; color:var(--text-2); font:inherit; font-size:10.5px; padding:2.5px 8px; border-radius:5px; cursor:pointer; }
+  .seg button.on { background:var(--panel); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.25); }
+
+  /* dense rows */
+  .row { display:grid; grid-template-columns:16px minmax(0,1fr); gap:9px; align-items:start; padding:8px 14px; }
+  .row + .row { border-top:1px solid var(--stroke); }
+  .row .picon { margin-top:3px; }
+  .l1 { display:flex; align-items:baseline; gap:6px; }
+  .name { font-size:12.5px; font-weight:600; }
+  .prov { font-size:10.5px; color:var(--text-2); }
+  .pct { font-size:14px; font-weight:650; letter-spacing:-.01em; }
+  .bar { height:5px; border-radius:99px; background:var(--track); overflow:hidden; margin-top:5px; }
+  .bar > i { display:block; height:100%; border-radius:99px; }
+  .g { color:var(--green); } .y { color:var(--yellow); } .r { color:var(--red); }
+  .bar .g { background:var(--green); } .bar .y { background:var(--yellow); } .bar .r { background:var(--red); }
+  .meta { font-size:10px; color:var(--text-2); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .meta.warn { color:var(--yellow); }
+  .meta.err { color:var(--red); }
+  .row.stale { opacity:.62; }
+
+  /* grouped mode */
+  .gh { display:flex; align-items:center; gap:5px; padding:8px 14px 3px; font-size:10px; font-weight:650; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--text-2); }
+  .grow { display:block; padding:7px 14px; }
+  .grow + .grow { border-top:1px solid var(--stroke); }
+  .grow .bar { margin-top:4px; }
+  .grow .meta { margin-top:3px; }
+
+  .empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:26px 24px 22px; }
+  .empty h3 { margin:0; font-size:13px; font-weight:650; }
+  .empty p { margin:0; font-size:11.5px; color:var(--text-2); max-width:250px; }
+  .btn { font:inherit; font-size:11.5px; font-weight:550; padding:4px 10px; border-radius:6px; border:1px solid var(--stroke-strong);
+    background:var(--panel-2); color:var(--text); cursor:pointer; }
+  .btn.primary { background:var(--text); color:var(--panel); border-color:transparent; }
+
+  .foot { display:flex; align-items:center; gap:8px; padding:7px 14px; border-top:1px solid var(--stroke);
+    background:var(--panel-2); font-size:11px; }
+  .linkbtn { border:0; background:transparent; color:var(--text-2); font:inherit; font-size:11px; cursor:pointer; padding:2px 4px; border-radius:5px; }
+  .linkbtn:hover { color:var(--text); }
+
+  /* settings window */
+  .settings { width:520px; background:var(--panel); border-radius:12px; border:1px solid var(--stroke); box-shadow:var(--shadow); overflow:hidden; }
+  .win-titlebar { display:flex; align-items:center; height:28px; padding:0 12px; background:var(--panel-2); border-bottom:1px solid var(--stroke); }
+  .lights { display:flex; gap:6px; }
+  .lights i { width:11px; height:11px; border-radius:99px; display:block; }
+  .lights .r { background:#ff5f57; } .lights .y { background:#febc2e; } .lights .g { background:#28c840; }
+  .win-title { margin:0 auto; font-size:11.5px; color:var(--text-2); font-weight:550; }
+  .settings-head { display:flex; align-items:center; padding:14px 16px 10px; }
+  .settings-head h2 { margin:0; font-size:15px; font-weight:650; letter-spacing:-.01em; }
+  .settings-list { padding:0 8px 12px; }
+  .section-head { display:flex; align-items:center; gap:6px; padding:10px 8px 4px; color:var(--text-2); }
+  .section-head .name { font-size:11px; font-weight:650; letter-spacing:.06em; text-transform:uppercase; }
+  .srow { display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:8px; }
+  .srow:hover { background:var(--panel-2); }
+  .srow .picon { width:18px; height:18px; }
+  .s-label { font-size:13px; font-weight:550; }
+  .s-key { font:10.5px ui-monospace,"SF Mono",Menlo,monospace; color:var(--text-3); margin-top:1px; }
+  .s-right { margin-left:auto; text-align:right; }
+  .s-summary { font-size:12.5px; font-weight:600; }
+  .s-updated { font-size:10.5px; color:var(--text-3); margin-top:1px; }
+  .more-btn { border:0; background:transparent; color:var(--text-2); font-size:14px; padding:2px 6px; border-radius:6px; cursor:pointer; }
+  .more-btn:hover { background:var(--panel); color:var(--text); }
+  .menu { position:relative; }
+  .menu-pop { position:absolute; right:0; top:26px; z-index:5; width:170px; background:var(--panel); border:1px solid var(--stroke-strong);
+    border-radius:9px; box-shadow:var(--shadow); padding:4px; font-size:12px; }
+  .menu-pop .mi { padding:5px 8px; border-radius:6px; display:flex; justify-content:space-between; }
+  .menu-pop .mi:hover { background:var(--panel-2); }
+  .menu-pop .mi.danger { color:var(--red); }
+  .menu-pop hr { border:0; border-top:1px solid var(--stroke); margin:4px 4px; }
+  .key { color:var(--text-3); font-size:10.5px; }
+
+  /* add account (unchanged from v3) */
+  .addaccount { width:360px; background:var(--panel); border-radius:12px; border:1px solid var(--stroke); box-shadow:var(--shadow);
+    padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .addaccount h2 { margin:0; font-size:14px; font-weight:650; }
+  .seg2 { display:flex; background:var(--panel-2); border:1px solid var(--stroke); border-radius:8px; padding:2px; gap:2px; }
+  .seg2 button { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:5px; border:0; background:transparent;
+    color:var(--text-2); font:inherit; font-size:12px; padding:5px 8px; border-radius:6px; cursor:pointer; }
+  .seg2 button.on { background:var(--panel); color:var(--text); }
+  .fieldlabel { font-size:11.5px; font-weight:600; margin-bottom:4px; }
+  .hint { font-size:11px; color:var(--text-2); line-height:1.5; }
+  .hint code { font:10.5px ui-monospace,"SF Mono",Menlo,monospace; background:var(--panel-2); border:1px solid var(--stroke); border-radius:4px; padding:1px 4px; }
+  .paste { width:100%; height:78px; resize:none; border-radius:8px; padding:8px; background:var(--panel-2); border:1px solid var(--stroke-strong);
+    color:var(--text); font:11px ui-monospace,"SF Mono",Menlo,monospace; outline:none; }
+  .textfield { width:100%; border-radius:8px; padding:6px 9px; background:var(--panel-2); border:1px solid var(--stroke-strong);
+    color:var(--text); font:inherit; font-size:12.5px; outline:none; }
+  .footnote { font-size:10.5px; color:var(--text-3); line-height:1.45; }
+
+  .notes { margin-top:44px; max-width:980px; }
+  .notes h2 { font-size:14px; font-weight:650; margin:0 0 10px; }
+  .notes ol { margin:0; padding-left:18px; color:var(--text-2); font-size:12.5px; line-height:1.65; }
+  .notes strong { color:var(--text); font-weight:600; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>AI Usage — UI mock v4</h1>
+  <div class="segments" id="theme">
+    <button data-theme-btn="dark" class="on">Dark</button>
+    <button data-theme-btn="light">Light</button>
+  </div>
+</div>
+<p class="lede">Final direction from the TasteLab rounds: dense rows, worst-first by default with a Worst/Grouped toggle, no cards, no scrolling (fits 5+ accounts), no per-row trash icon (rename/remove live in Settings' ⋯ menu), native macOS typography and controls. Click the theme toggle and the segmented controls.</p>
+
+<div class="grid">
+
+  <!-- menu bar -->
+  <div class="screen">
+    <div class="caption">Menu bar — worst provider first</div>
+    <div class="menubar">
+      <div class="left">Finder</div>
+      <div class="items">
+        <span class="mb-item"><span class="picon sm claude"></span><span class="num">62%</span></span>
+        <span class="mb-item"><span class="picon sm chatgpt"></span><span class="num">40%</span></span>
+        <span class="mb-item"><span class="picon sm lunaroute"></span><span class="num">3/10</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- popover worst-first -->
+  <div class="screen">
+    <div class="caption">Popover — Worst-first (default)</div>
+    <div class="popover">
+      <div class="head">
+        <div>
+          <div class="title" data-copy-slot="pop_title">AI Usage</div>
+          <div class="sub">Updated 4:38 PM</div>
+        </div>
+        <span class="spacer"></span>
+        <div class="seg">
+          <button class="on">Worst</button>
+          <button data-switch="grouped">Grouped</button>
+        </div>
+        <button class="iconbtn" title="Refresh"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"/><path d="M13.4 2.8v2.7h-2.7"/></svg></button>
+        <button class="iconbtn" title="Add account"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+        <button class="iconbtn" title="Settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.13 1.13M11.27 11.27l1.13 1.13M12.4 3.6l-1.13 1.13M4.73 11.27L3.6 12.4"/></svg></button>
+      </div>
+      <div id="pop-worst">
+        <div class="row"><span class="picon claude"></span><div>
+          <div class="l1"><span class="name">Work</span><span class="prov">Claude</span><span class="spacer"></span><span class="pct r num">94%</span></div>
+          <div class="bar"><i class="r" style="width:94%"></i></div>
+          <div class="meta">7-day · resets in 2d 6h</div>
+        </div></div>
+        <div class="row"><span class="picon claude"></span><div>
+          <div class="l1"><span class="name">Personal</span><span class="prov">Claude</span><span class="spacer"></span><span class="pct g num">62%</span></div>
+          <div class="bar"><i class="g" style="width:62%"></i></div>
+          <div class="meta">7-day · resets in 3d 2h</div>
+        </div></div>
+        <div class="row"><span class="picon chatgpt"></span><div>
+          <div class="l1"><span class="name">Personal</span><span class="prov">ChatGPT</span><span class="spacer"></span><span class="pct g num">40%</span></div>
+          <div class="bar"><i class="g" style="width:40%"></i></div>
+          <div class="meta">7-day · resets in 4d 2h</div>
+        </div></div>
+        <div class="row"><span class="picon chatgpt"></span><div>
+          <div class="l1"><span class="name">Work</span><span class="prov">ChatGPT</span><span class="spacer"></span><span class="pct g num">25%</span></div>
+          <div class="bar"><i class="g" style="width:25%"></i></div>
+          <div class="meta">5-hour · resets in 3h</div>
+        </div></div>
+        <div class="row"><span class="picon lunaroute"></span><div>
+          <div class="l1"><span class="name">LunaRoute</span><span class="prov">LunaRoute</span><span class="spacer"></span><span class="pct g num">3 / 10</span></div>
+          <div class="bar"><i class="g" style="width:30%"></i></div>
+          <div class="meta">lanes · overflow 2/30 · peak 7 · 1.7B tokens</div>
+        </div></div>
+      </div>
+      <div id="pop-grouped" style="display:none">
+        <div class="gh"><span class="picon sm claude"></span>Claude</div>
+        <div class="grow"><div class="l1"><span class="name">Work</span><span class="spacer"></span><span class="pct r num">94%</span></div><div class="bar"><i class="r" style="width:94%"></i></div><div class="meta">7-day · resets in 2d 6h</div></div>
+        <div class="grow"><div class="l1"><span class="name">Personal</span><span class="spacer"></span><span class="pct g num">62%</span></div><div class="bar"><i class="g" style="width:62%"></i></div><div class="meta">7-day · resets in 3d 2h</div></div>
+        <div class="gh"><span class="picon sm chatgpt"></span>ChatGPT</div>
+        <div class="grow"><div class="l1"><span class="name">Personal</span><span class="spacer"></span><span class="pct g num">40%</span></div><div class="bar"><i class="g" style="width:40%"></i></div><div class="meta">7-day · resets in 4d 2h</div></div>
+        <div class="grow"><div class="l1"><span class="name">Work</span><span class="spacer"></span><span class="pct g num">25%</span></div><div class="bar"><i class="g" style="width:25%"></i></div><div class="meta">5-hour · resets in 3h</div></div>
+        <div class="gh"><span class="picon sm lunaroute"></span>LunaRoute</div>
+        <div class="grow"><div class="l1"><span class="name">LunaRoute</span><span class="spacer"></span><span class="pct g num">3 / 10</span></div><div class="bar"><i class="g" style="width:30%"></i></div><div class="meta">lanes · overflow 2/30 · peak 7 · 1.7B tokens</div></div>
+      </div>
+      <div class="foot"><span class="spacer"></span><button class="linkbtn">Quit</button></div>
+    </div>
+  </div>
+
+  <!-- states -->
+  <div class="screen">
+    <div class="caption">States — stale / needs auth / error / empty</div>
+    <div class="popover">
+      <div class="row stale"><span class="picon claude"></span><div>
+        <div class="l1"><span class="name">Claude</span><span class="prov">Claude</span><span class="spacer"></span><span class="pct g num">62%</span></div>
+        <div class="bar"><i class="g" style="width:62%"></i></div>
+        <div class="meta warn">7-day · resets in 3d 2h · stale</div>
+      </div></div>
+      <div class="row"><span class="picon chatgpt"></span><div>
+        <div class="l1"><span class="name">alex@example.com</span><span class="prov">ChatGPT</span><span class="spacer"></span><span class="pct r num">—</span></div>
+        <div class="bar"><i class="r" style="width:4%"></i></div>
+        <div class="meta err">Re-auth needed — remove and re-add in Settings</div>
+      </div></div>
+      <div class="row"><span class="picon lunaroute"></span><div>
+        <div class="l1"><span class="name">LunaRoute</span><span class="prov">LunaRoute</span><span class="spacer"></span><span class="pct r num">—</span></div>
+        <div class="bar"><i class="r" style="width:4%"></i></div>
+        <div class="meta err">Server returned HTTP 500</div>
+      </div></div>
+      <div class="empty">
+        <h3>No accounts yet</h3>
+        <p>Paste a Claude, ChatGPT or LunaRoute credential to start tracking usage.</p>
+        <button class="btn primary">Add account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- settings -->
+  <div class="screen">
+    <div class="caption">Settings — rename / remove via ⋯</div>
+    <div class="settings">
+      <div class="win-titlebar">
+        <div class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+        <div class="win-title">AI Usage Settings</div>
+      </div>
+      <div class="settings-head">
+        <h2>Accounts</h2>
+        <div style="flex:1"></div>
+        <button class="btn primary">+ Add account</button>
+      </div>
+      <div class="settings-list">
+        <div class="section-head"><span class="picon sm claude"></span><span class="name">Claude</span></div>
+        <div class="srow">
+          <span class="picon claude"></span>
+          <div><div class="s-label">Personal</div><div class="s-key">11111111-…-111111111111</div></div>
+          <div class="s-right"><div class="s-summary g num">7-day 62%</div><div class="s-updated">Updated 4:38 PM</div></div>
+          <div class="menu">
+            <button class="more-btn">⋯</button>
+            <div class="menu-pop">
+              <div class="mi">Rename… <span class="key"></span></div>
+              <hr>
+              <div class="mi danger">Remove Account…</div>
+            </div>
+          </div>
+        </div>
+        <div class="srow">
+          <span class="picon claude"></span>
+          <div><div class="s-label">Work</div><div class="s-key">8c2f…-4b19</div></div>
+          <div class="s-right"><div class="s-summary r num">7-day 94%</div><div class="s-updated">Updated 4:38 PM</div></div>
+          <button class="more-btn">⋯</button>
+        </div>
+
+        <div class="section-head"><span class="picon sm chatgpt"></span><span class="name">ChatGPT</span></div>
+        <div class="srow">
+          <span class="picon chatgpt"></span>
+          <div><div class="s-label">alex@example.com</div><div class="s-key">22222222-…-222222222222</div></div>
+          <div class="s-right"><div class="s-summary g num">7-day 40%</div><div class="s-updated">Updated 4:38 PM</div></div>
+          <button class="more-btn">⋯</button>
+        </div>
+
+        <div class="section-head"><span class="picon sm lunaroute"></span><span class="name">LunaRoute</span></div>
+        <div class="srow">
+          <span class="picon lunaroute"></span>
+          <div><div class="s-label">LunaRoute</div><div class="s-key">lr_…</div></div>
+          <div class="s-right"><div class="s-summary g num">Lanes 3 / 10</div><div class="s-updated">Updated 4:38 PM</div></div>
+          <button class="more-btn">⋯</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- add account -->
+  <div class="screen">
+    <div class="caption">Add account</div>
+    <div class="addaccount">
+      <h2>Add account</h2>
+      <div class="seg2">
+        <button class="on"><span class="picon sm claude"></span>Claude</button>
+        <button><span class="picon sm chatgpt"></span>ChatGPT</button>
+        <button><span class="picon sm lunaroute"></span>LunaRoute</button>
+      </div>
+      <div>
+        <div class="fieldlabel">Paste Claude credential JSON</div>
+        <div class="hint" style="margin-bottom:6px;">
+          On this Mac: <code>security find-generic-password -s "Claude Code-credentials" -w</code><br>
+          Another account: <code>CLAUDE_CONFIG_DIR=~/.claude-work claude auth login</code>, then paste <code>~/.claude-work/.credentials.json</code>
+        </div>
+        <textarea class="paste" placeholder='{"claudeAiOauth":{"accessToken":"…","refreshToken":"…"}}'></textarea>
+      </div>
+      <div>
+        <div class="fieldlabel" style="margin-bottom:4px;">Label <span style="font-weight:400;color:var(--text-3)">(optional)</span></div>
+        <input class="textfield" placeholder="Work">
+      </div>
+      <div class="footnote">Stored in your login Keychain (<code>com.joeysimhon.aiusage</code>). Only sent to the provider's usage endpoint.</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn">Cancel</button><span style="flex:1"></span><button class="btn primary">Add account</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <h2>Decisions from the TasteLab rounds</h2>
+  <ol>
+    <li><strong>Worst-first by default</strong>, sorted by severity across providers; a small <em>Worst / Grouped</em> toggle in the header switches to provider sections (persisted in UserDefaults).</li>
+    <li><strong>Dense rows, no cards, no scrolling</strong> for normal account counts (2 Claude + 2 ChatGPT + LunaRoute fits easily); scroll only past 8 accounts.</li>
+    <li><strong>No per-row trash/pencil icons</strong> — rename and remove live in Settings under each account's <em>⋯</em> menu (Rename… alert; Remove Account… with confirm).</li>
+    <li><strong>Native feel</strong>: system fonts, hairline dividers, subtle hover controls, muted surfaces; references were Dropbox/Tailscale/Liquid Glass macOS controls.</li>
+    <li><strong>States are inline and clear</strong>: stale dims the row and adds “· stale”; needs-auth and errors show the value as “—” in red with a one-line cause.</li>
+    <li><strong>Menu bar</strong> keeps the composed template image (favicon + value per provider, worst first).</li>
+  </ol>
+</div>
+
+<script>
+  document.getElementById('theme').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-theme-btn]');
+    if (!btn) return;
+    document.documentElement.dataset.theme = btn.dataset.themeBtn;
+    document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b === btn));
+  });
+  document.querySelectorAll('[data-switch]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const grouped = btn.dataset.switch === 'grouped';
+      document.getElementById('pop-worst').style.display = grouped ? 'none' : '';
+      document.getElementById('pop-grouped').style.display = grouped ? '' : 'none';
+      btn.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    });
+  });
+</script>
+</body>
+</html>

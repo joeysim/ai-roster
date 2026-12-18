@@ -325,6 +325,38 @@ struct ServiceTests {
         #expect(service.barSegments() == [BarSegment(provider: .lunaroute, value: "21.1M")])
     }
 
+    @Test func sortedWorstFirstOrdersBySeverity() async throws {
+        let claudeAccount = try importOne(of: .claude, label: "C")
+        let chatGPTAccount = try importOne(of: .chatgpt, label: "G")
+        let lrAccount = try importOne(of: .lunaroute, label: "LR")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 62)])
+        ))
+        chatgpt.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 40)])
+        ))
+        lunaroute.outcome = .success(ProviderResult(
+            reading: ProviderReading(capacity: LunaRouteCapacity(now: LunaRoutePool(limit: 10, inUse: 9)))
+        ))
+        await service.refreshAll()
+        #expect(service.sortedWorstFirst().map(\.id) == [lrAccount.id, claudeAccount.id, chatGPTAccount.id])
+    }
+
+    @Test func sortedWorstFirstPutsUnreadLast() throws {
+        let unread = try importOne(of: .claude, label: "Unread")
+        let other = try importOne(of: .claude, label: "Other")
+        #expect(service.sortedWorstFirst().map(\.id) == [other.id, unread.id])
+    }
+
+    @Test func renameAccountPersistsAndTrims() throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        service.renameAccount(account.id, label: "  Work  ")
+        #expect(service.accounts.first?.label == "Work")
+        #expect(AccountStore(fileURL: dir.appendingPathComponent("accounts.json")).accounts.first?.label == "Work")
+        service.renameAccount(account.id, label: "   ")
+        #expect(service.accounts.first?.label == "Work")
+    }
+
     @Test func barSegmentsShapePerProvider() async throws {
         _ = try importOne(of: .claude, label: "C1")
         _ = try importOne(of: .chatgpt, label: "G1")

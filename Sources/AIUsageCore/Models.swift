@@ -122,6 +122,19 @@ public struct BarSegment: Equatable, Sendable {
     }
 }
 
+extension ProviderReading {
+    public var worstWindowPercent: Double? { windows.map(\.usedPercent).max() }
+
+    public var lanePercent: Double? {
+        guard let pool = capacity?.now, let inUse = pool.inUse,
+              let limit = pool.limit, limit > 0 else { return nil }
+        return Double(inUse) / Double(limit) * 100
+    }
+
+    /// Severity used for worst-first ordering: worst window %, else lanes %.
+    public var severityPercent: Double? { worstWindowPercent ?? lanePercent }
+}
+
 public struct Credential: Codable, Equatable, Sendable {
     public var accessToken: String
     public var refreshToken: String?

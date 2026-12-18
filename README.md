@@ -37,6 +37,7 @@ accounts, click **Add account** and paste that account's credential:
 Credentials are stored in the login Keychain (service `com.joeysimhon.aiusage`);
 account labels live in `~/Library/Application Support/AIUsage/accounts.json`.
 A paste is validated with one live usage call before the account is saved.
+Rename or remove an account from the `⋯` menu in Settings.
 
 ## Notes
 

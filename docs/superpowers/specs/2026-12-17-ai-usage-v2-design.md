@@ -37,6 +37,31 @@ LunaRoute lane stats when the server exposes them.
 - **Design review harness.** `AIUsage --render-screens <dir>` writes 2x
   snapshots of the popover, settings window, add-account view and menu bar
   title via offscreen `NSHostingView` windows, then exits.
+
+## Popover v4 — direction chosen via TasteLab (2026-12-18)
+
+TasteLab round 1 (`docs/mocks/tastelab/round1/`): accepted dense rows and
+worst-first, rejected gauge grid, rejected cards as too spacious/no
+scrolling; references: Dropbox + Tailscale Mac apps, native macOS controls.
+Round 2 (`docs/mocks/tastelab/round2/`): order = **worst-first with a
+toggle to group**, rename = **Settings only**, native inset groups rejected
+("doesn't look like liquid glass").
+
+Implementation:
+- Popover header: title, updated time, Worst/Grouped segmented toggle
+  (persisted in `@AppStorage("sortMode")`), refresh / add / settings icons.
+- Dense rows (`DenseAccountRow`): favicon, account label + provider (hidden
+  in grouped mode), 14pt monospaced-digit value colored green/yellow/red,
+  5pt capsule bar, one 10pt meta line (window + reset, or LunaRoute
+  lanes/overflow/peak/tokens). No cards, no per-row actions, no ScrollView
+  up to 8 accounts.
+- States inline: stale dims the row and appends "· stale"; needs-auth and
+  errors show "—" in red with a one-line cause.
+- `UsageService.sortedWorstFirst()` orders by `ProviderReading.severityPercent`
+  (worst window %, else lane %), unread last, ties by label.
+- Settings rows use a `⋯` menu: Rename… (alert with TextField → 
+  `renameAccount`) and Remove Account… (confirm alert → `removeAccount`).
+- Static reference mock: `docs/mocks/ui-mock.html` (v4).
 - **LunaRoute lanes (`GET /v1/capacity`).** Per the luna-doctor tool's notes,
   the `lr_` key reads the account's capacity at
   `https://api.lunaroute.com/v1/capacity` (`LUNAROUTE-API-KEY` header):

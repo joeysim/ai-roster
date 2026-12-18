@@ -112,6 +112,26 @@ public final class UsageService {
         try? store.save(remaining)
     }
 
+    public func renameAccount(_ id: UUID, label: String) {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = accounts.firstIndex(where: { $0.id == id }) else { return }
+        var updated = accounts
+        updated[index].label = trimmed
+        accounts = updated
+        try? store.save(updated)
+    }
+
+    /// Accounts ordered most-pressing first (worst window %, else lane %),
+    /// unread accounts last, ties broken by label.
+    public func sortedWorstFirst() -> [Account] {
+        accounts.sorted { lhs, rhs in
+            let left = readings[lhs.id]?.reading?.severityPercent ?? -1
+            let right = readings[rhs.id]?.reading?.severityPercent ?? -1
+            if left != right { return left > right }
+            return lhs.label.localizedCaseInsensitiveCompare(rhs.label) == .orderedAscending
+        }
+    }
+
     public func barSegments() -> [BarSegment] {
         var segments: [BarSegment] = []
         for provider in Provider.allCases {

@@ -62,6 +62,9 @@ struct SettingsView: View {
 private struct AccountSettingsRow: View {
     @Environment(UsageService.self) private var service
     let account: Account
+    @State private var renaming = false
+    @State private var confirmRemove = false
+    @State private var draftLabel = ""
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -86,15 +89,37 @@ private struct AccountSettingsRow: View {
                 }
                 statusView
             }
-            Button(role: .destructive) {
-                service.removeAccount(account.id)
+            Menu {
+                Button("Rename…") {
+                    draftLabel = account.label
+                    renaming = true
+                }
+                Divider()
+                Button("Remove Account…", role: .destructive) { confirmRemove = true }
             } label: {
-                Image(systemName: "trash")
+                Image(systemName: "ellipsis")
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .help("Remove account")
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Rename or remove \(account.label)")
         }
         .padding(.vertical, 4)
+        .alert("Rename Account", isPresented: $renaming) {
+            TextField("Label", text: $draftLabel)
+            Button("Save") { service.renameAccount(account.id, label: draftLabel) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Choose a name for this account.")
+        }
+        .alert("Remove \(account.label)?", isPresented: $confirmRemove) {
+            Button("Remove", role: .destructive) { service.removeAccount(account.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its saved credential will be deleted.")
+        }
     }
 
     private var entry: AccountReading? { service.readings[account.id] }
