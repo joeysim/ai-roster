@@ -42,11 +42,6 @@ struct AIUsageApp: App {
             MenuBarLabel(service: service)
         }
         .menuBarExtraStyle(.window)
-
-        Settings {
-            SettingsView()
-                .environment(service)
-        }
     }
 }
 

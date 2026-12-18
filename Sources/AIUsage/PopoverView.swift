@@ -50,16 +50,9 @@ struct PopoverView: View {
                 Task { await service.refreshAll() }
             }
             IconButton(systemName: "plus", help: "Add account") { showingAdd = true }
-            SettingsLink {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
+            IconButton(systemName: "gearshape", help: "Settings") {
+                SettingsWindowController.shared.show(service: service)
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .help("Settings")
-            .accessibilityLabel("Settings")
         }
         .padding(.horizontal, 12)
         .padding(.top, 10)
@@ -187,8 +180,10 @@ private struct DenseAccountRow: View {
             state: entry?.state ?? .idle
         )
         HStack(alignment: .top, spacing: 9) {
-            ProviderIcon(provider: account.provider, size: 14)
-                .padding(.top, 2)
+            if showProvider {
+                ProviderIcon(provider: account.provider, size: 14)
+                    .padding(.top, 2)
+            }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(account.label)

@@ -1,0 +1,31 @@
+import AppKit
+import SwiftUI
+import AIUsageCore
+
+/// The SwiftUI `Settings` scene + `SettingsLink` never surfaced a window in
+/// this accessory (menu-bar-only) app, so the settings window is managed
+/// directly: created once, activated and brought to front on demand.
+@MainActor
+final class SettingsWindowController {
+    static let shared = SettingsWindowController()
+    private var window: NSWindow?
+
+    func show(service: UsageService) {
+        if window == nil {
+            let hosting = NSHostingView(rootView: SettingsView().environment(service))
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 540, height: 440),
+                styleMask: [.titled, .closable, .miniaturizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "AI Usage Settings"
+            window.contentView = hosting
+            window.isReleasedWhenClosed = false
+            window.center()
+            self.window = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
