@@ -46,7 +46,7 @@ Click it for the per-account breakdown; the gear opens Settings.
   cadence), **Notifications** (70 % / 90 % threshold alerts).
 - **Automatic account type** — plan names (`Ultra`, `Pro Lite`, `Teams`) are
   detected from provider responses, never typed.
-- **Green / yellow / red** colouring at 70% / 90% (LunaRoute lanes use the
+- **Green / yellow / red** coloring at 70% / 90% (LunaRoute lanes use the
   same thresholds, plus `saturated`).
 - **Polite polling** — refresh on launch, every 5 minutes, and on open (with a
   4-minute per-account minimum gap); HTTP 429 backs off 10 → 60 minutes,

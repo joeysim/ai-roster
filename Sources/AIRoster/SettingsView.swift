@@ -27,6 +27,10 @@ enum SettingsTab: String, CaseIterable, Hashable {
 }
 
 struct SettingsView: View {
+    /// The window uses `.fullSizeContentView` (glass behind the titlebar), so
+    /// the toolbar keeps room for the traffic lights. The offscreen screen
+    /// dump renders the view without a titlebar and turns this off.
+    var reservesTitlebarSpace = true
     @Environment(UsageService.self) private var service
     @State private var tab: SettingsTab = .accounts
     @State private var showingAdd = false
@@ -97,7 +101,8 @@ struct SettingsView: View {
                 fontSize: 11.5
             )
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, reservesTitlebarSpace ? 78 : 14)
+        .padding(.trailing, 14)
         .padding(.top, 12)
         .padding(.bottom, 6)
     }
@@ -138,7 +143,16 @@ struct SettingsView: View {
                     }
                     .padding(.horizontal, 8)
                     .onPreferenceChange(RowHeightKey.self) { heights in
-                        rowHeights.merge(heights) { _, new in new }
+                        // Only publish when a height actually changed — writing state on
+                        // every layout pass caused a hover re-render feedback loop.
+                        var changed = false
+                        for (id, height) in heights where rowHeights[id] != height {
+                            changed = true
+                            break
+                        }
+                        if changed {
+                            rowHeights.merge(heights) { _, new in new }
+                        }
                     }
                 }
             }
@@ -512,7 +526,7 @@ private struct NotificationsPane: View {
             }
             SettingRow(
                 title: "Thresholds",
-                subtitle: "Same colours as the usage bars"
+                subtitle: "Same colors as the usage bars"
             ) {
                 Text("70% · 90%")
                     .font(.system(size: 11.5))

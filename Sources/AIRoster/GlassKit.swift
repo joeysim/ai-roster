@@ -157,6 +157,7 @@ struct GlassSegmentedControl<Value: Hashable & Sendable>: View {
                         }
                 }
                 .buttonStyle(.plain)
+                .focusEffectDisabled()
             }
         }
         .padding(2)
@@ -196,6 +197,7 @@ struct GlassIconButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .background(Circle().fill(LinearGradient(
             colors: [
                 .white.opacity(hovering ? 0.34 : 0.22),
