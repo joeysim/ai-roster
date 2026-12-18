@@ -178,6 +178,43 @@ public final class UsageService {
         try? store.save(remaining)
     }
 
+    /// Reorder accounts inside one provider group; the group's slots in the
+    /// flat account list are rewritten so other providers keep their places.
+    public func moveAccounts(of provider: Provider, fromOffsets: IndexSet, toOffset destination: Int) {
+        var group = accounts.filter { $0.provider == provider }
+        guard !group.isEmpty else { return }
+        let movingIndices = fromOffsets.sorted()
+        guard movingIndices.allSatisfy({ group.indices.contains($0) }) else { return }
+        let moving = movingIndices.map { group[$0] }
+        var rest = group.enumerated().filter { !movingIndices.contains($0.offset) }.map(\.element)
+        // onMove's destination is an index in the pre-removal list.
+        let insertion = destination - movingIndices.filter { $0 < destination }.count
+        rest.insert(contentsOf: moving, at: min(max(insertion, 0), rest.count))
+        group = rest
+        writeBack(group: group, of: provider)
+    }
+
+    public func moveAccount(_ id: UUID, direction: MoveDirection) {
+        guard let account = accounts.first(where: { $0.id == id }) else { return }
+        var group = accounts.filter { $0.provider == account.provider }
+        guard let index = group.firstIndex(where: { $0.id == id }) else { return }
+        let target = direction == .up ? index - 1 : index + 1
+        guard group.indices.contains(target) else { return }
+        group.swapAt(index, target)
+        writeBack(group: group, of: account.provider)
+    }
+
+    private func writeBack(group: [Account], of provider: Provider) {
+        var updated = accounts
+        var groupIndex = 0
+        for index in updated.indices where updated[index].provider == provider {
+            updated[index] = group[groupIndex]
+            groupIndex += 1
+        }
+        accounts = updated
+        try? store.save(updated)
+    }
+
     public func renameAccount(_ id: UUID, label: String) {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = accounts.firstIndex(where: { $0.id == id }) else { return }

@@ -122,6 +122,10 @@ public struct BarSegment: Equatable, Sendable {
     }
 }
 
+public enum MoveDirection: Sendable {
+    case up, down
+}
+
 extension ProviderReading {
     public var worstWindowPercent: Double? { windows.map(\.usedPercent).max() }
 

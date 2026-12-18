@@ -4,19 +4,12 @@ import AIUsageCore
 
 struct PopoverView: View {
     @Environment(UsageService.self) private var service
-    @State private var showingAdd = false
     @AppStorage("sortMode") private var sortModeRaw = "worst"
 
     var body: some View {
-        Group {
-            if showingAdd {
-                AddAccountView(onDone: { showingAdd = false })
-            } else {
-                content
-            }
-        }
-        .frame(width: 340)
-        .task { await service.refreshAll() }
+        content
+            .frame(width: 340)
+            .task { await service.refreshAll() }
     }
 
     private var content: some View {
@@ -49,7 +42,6 @@ struct PopoverView: View {
             IconButton(systemName: "arrow.clockwise", help: "Refresh") {
                 Task { await service.refreshAll(force: true) }
             }
-            IconButton(systemName: "plus", help: "Add account") { showingAdd = true }
             IconButton(systemName: "gearshape", help: "Settings") {
                 SettingsWindowController.shared.show(service: service)
             }
@@ -117,9 +109,11 @@ struct PopoverView: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Add account") { showingAdd = true }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+            Button("Add account") {
+                SettingsWindowController.shared.show(service: service)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)

@@ -99,6 +99,11 @@ struct SettingsView: View {
                                         }
                                     )
                                 }
+                                .onMove { offsets, destination in
+                                    service.moveAccounts(
+                                        of: provider, fromOffsets: offsets, toOffset: destination
+                                    )
+                                }
                             } header: {
                                 HStack(spacing: 5) {
                                     ProviderIcon(provider: provider, size: 13)
@@ -143,6 +148,11 @@ private struct AccountSettingsRow: View {
                 statusView
             }
             Menu {
+                Button("Move Up") { service.moveAccount(account.id, direction: .up) }
+                    .disabled(!canMove(.up))
+                Button("Move Down") { service.moveAccount(account.id, direction: .down) }
+                    .disabled(!canMove(.down))
+                Divider()
                 Button("Rename…") { onRename() }
                 Divider()
                 Button("Remove Account…", role: .destructive) { onRemove() }
@@ -154,9 +164,15 @@ private struct AccountSettingsRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Rename or remove \(account.label)")
+            .help("Reorder, rename or remove \(account.label)")
         }
         .padding(.vertical, 4)
+    }
+
+    private func canMove(_ direction: MoveDirection) -> Bool {
+        let group = service.accounts.filter { $0.provider == account.provider }
+        guard let index = group.firstIndex(where: { $0.id == account.id }) else { return false }
+        return direction == .up ? index > 0 : index < group.count - 1
     }
 
     private var entry: AccountReading? { service.readings[account.id] }

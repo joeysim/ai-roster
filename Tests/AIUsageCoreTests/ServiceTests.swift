@@ -393,6 +393,35 @@ struct ServiceTests {
         #expect(try credentials.load(account.id)?.sessionKey == "sk-ant-sid01-new")
     }
 
+    @Test func moveAccountSwapsWithinGroupAndPersists() throws {
+        let a = try importOne(of: .claude, label: "A")
+        let b = try importOne(of: .claude, label: "B")
+        let c = try importOne(of: .chatgpt, label: "C")
+        let d = try importOne(of: .claude, label: "D")
+        service.moveAccount(b.id, direction: .up)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["B", "A", "D"])
+        #expect(service.accounts.filter { $0.provider == .chatgpt }.map(\.label) == ["C"])
+        service.moveAccount(a.id, direction: .down)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["B", "D", "A"])
+        #expect(AccountStore(fileURL: dir.appendingPathComponent("accounts.json")).accounts.map(\.label) == ["B", "D", "C", "A"])
+        // boundaries are no-ops
+        service.moveAccount(b.id, direction: .up)
+        service.moveAccount(a.id, direction: .down)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["B", "D", "A"])
+        _ = c; _ = d
+    }
+
+    @Test func moveAccountsFromOffsetsReordersGroup() throws {
+        _ = try importOne(of: .claude, label: "A")
+        _ = try importOne(of: .claude, label: "B")
+        _ = try importOne(of: .chatgpt, label: "C")
+        _ = try importOne(of: .claude, label: "D")
+        // drag D (index 2) to the front of the Claude group
+        service.moveAccounts(of: .claude, fromOffsets: IndexSet(integer: 2), toOffset: 0)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["D", "A", "B"])
+        #expect(service.accounts.filter { $0.provider == .chatgpt }.map(\.label) == ["C"])
+    }
+
     // MARK: removeAccount
 
     @Test func removeAccountDeletesCredentialAndPersists() throws {
