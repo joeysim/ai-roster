@@ -2,29 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>AI Roster — native polish: before / after</title>
+<title>AI Roster — Liquid Glass: before / after</title>
 <style>
   :root {
     --green:#30d158; --yellow:#ffd60a; --red:#ff453a;
     --mono: ui-monospace, "SF Mono", Menlo, monospace;
-    --text:#f2f2f2; --text-2:#a6a6a6; --text-3:#808080;
+    --text:#ffffff; --text-2:rgba(255,255,255,.72); --text-3:rgba(255,255,255,.5);
   }
   * { box-sizing:border-box; }
-  body { margin:0; padding:36px 44px 90px; background:#0e0e10; color:var(--text);
+  body { margin:0; padding:36px 44px 90px; background:#0a0a0c; color:var(--text);
     font:13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
     -webkit-font-smoothing:antialiased; }
   h1 { font-size:21px; font-weight:650; letter-spacing:-.015em; margin:0 0 6px; }
-  .lede { color:var(--text-2); max-width:860px; margin:0 0 30px; }
+  .lede { color:var(--text-2); max-width:880px; margin:0 0 30px; }
   .lede b { color:var(--text); font-weight:600; }
-  h2.section { font-size:12px; font-weight:650; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); margin:44px 0 14px; }
-  .cols { display:flex; gap:44px; align-items:flex-start; flex-wrap:wrap; }
+  h2.section { font-size:12px; font-weight:650; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); margin:46px 0 14px; }
+  .cols { display:flex; gap:48px; align-items:flex-start; flex-wrap:wrap; }
   .col { display:flex; flex-direction:column; gap:10px; }
   .tag { font-size:11px; font-weight:650; letter-spacing:.07em; text-transform:uppercase; }
   .tag.before { color:var(--text-3); }
-  .tag.after { color:#5fd3ff; }
+  .tag.after { color:#9fe8ff; }
   .tag.after::before { content:"✦ "; }
   .num { font-variant-numeric:tabular-nums; }
   .muted { color:var(--text-2); }
+  .spacer { flex:1; }
   .picon { display:inline-block; width:14px; height:14px; flex:none; background-color:currentColor;
     -webkit-mask:var(--icon) center/contain no-repeat; mask:var(--icon) center/contain no-repeat; }
   .picon.sm { width:11px; height:11px; }
@@ -32,29 +33,31 @@
   .chatgpt { --icon:url(assets/chatgpt.png); }
   .lunaroute { --icon:url(assets/lunaroute.png); }
 
-  /* ── the "desktop" each popover floats over, to show vibrancy ── */
+  /* desktop behind each popover — rich colors so refraction is visible */
   .desk {
-    width:404px; height:610px; border-radius:18px; position:relative; overflow:hidden;
-    display:flex; align-items:flex-end; justify-content:center; padding-bottom:22px;
+    width:420px; height:640px; border-radius:20px; position:relative; overflow:hidden;
+    display:flex; align-items:flex-end; justify-content:center; padding-bottom:26px;
     background:
-      radial-gradient(120% 90% at 15% 10%, #3d2c8f 0%, transparent 55%),
-      radial-gradient(90% 80% at 90% 25%, #0e5f6e 0%, transparent 55%),
-      radial-gradient(110% 100% at 60% 100%, #7a2d4f 0%, transparent 55%),
-      linear-gradient(160deg, #1a1a2e 0%, #101018 100%);
+      radial-gradient(70% 55% at 18% 68%, #ff7a45 0%, transparent 60%),
+      radial-gradient(65% 50% at 88% 74%, #12b8c9 0%, transparent 60%),
+      radial-gradient(80% 60% at 70% 8%, #6d4cff 0%, transparent 62%),
+      radial-gradient(60% 45% at 8% 12%, #ffc04d 0%, transparent 55%),
+      linear-gradient(160deg, #1c1c2a 0%, #0e0e14 100%);
   }
-  .desk .caption { position:absolute; top:14px; left:16px; font-size:10.5px; color:rgba(255,255,255,.5); }
+  .desk .caption { position:absolute; top:14px; left:16px; font-size:10.5px; color:rgba(255,255,255,.55); }
+  .desk .stripes { position:absolute; inset:0; opacity:.10;
+    background: repeating-linear-gradient(115deg, #fff 0 2px, transparent 2px 26px); }
+  .desk .blob { position:absolute; border-radius:50%; filter:blur(2px); opacity:.9; }
+  .desk .b1 { width:130px; height:130px; left:200px; top:420px; background:radial-gradient(circle at 35% 30%, #ffd66b, #ff7a45 60%, transparent 72%); }
+  .desk .b2 { width:90px; height:90px; left:40px; top:470px; background:radial-gradient(circle at 40% 35%, #7dfaf0, #0e9eb0 60%, transparent 74%); }
 
-  /* ── BEFORE: current popover (flat fill, static) ── */
-  .pop {
-    width:340px; color:var(--text); overflow:hidden;
-    border-radius:14px; border:1px solid rgba(255,255,255,.10);
-    box-shadow:0 18px 50px rgba(0,0,0,.55);
-  }
-  .pop.before { background:#232323; }
-  .head { display:flex; align-items:center; gap:6px; padding:10px 12px 8px; }
+  /* ───────── popover chrome ───────── */
+  .pop { width:340px; color:var(--text); overflow:hidden; position:relative; }
+  .pop.before { border-radius:14px; border:1px solid rgba(255,255,255,.10); background:#232323;
+    box-shadow:0 18px 50px rgba(0,0,0,.55); }
+  .head { display:flex; align-items:center; gap:6px; padding:10px 12px 8px; position:relative; z-index:2; }
   .title { font-size:13px; font-weight:650; letter-spacing:-.01em; }
   .sub { font-size:10.5px; color:var(--text-3); margin-top:1px; }
-  .spacer { flex:1; }
   .ib { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px;
     color:var(--text-2); border:0; background:transparent; cursor:pointer; }
   .ib:hover { background:rgba(255,255,255,.12); color:var(--text); }
@@ -69,7 +72,7 @@
   .name { font-size:12.5px; font-weight:600; }
   .prov { font-size:10.5px; color:var(--text-2); }
   .plan { font-size:10px; font-weight:500; color:var(--text-3); }
-  .pct { font-size:14px; font-weight:650; letter-spacing:-.01em; }
+  .pct { font-size:14px; font-weight:650; letter-spacing:-.01em; display:inline-block; transform-origin:right center; }
   .bar { height:5px; border-radius:99px; background:rgba(128,128,128,.28); overflow:hidden; margin-top:5px; }
   .bar > i { display:block; height:100%; border-radius:99px; background:var(--green); }
   .meta { font-size:10px; color:var(--text-2); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -78,50 +81,110 @@
   .linkbtn { border:0; background:transparent; color:var(--text-2); font:inherit; font-size:11px; cursor:pointer; padding:2px 4px; border-radius:5px; }
   .linkbtn:hover { color:var(--text); }
 
-  /* ── AFTER: vibrancy, motion, hover, tooltip ── */
+  /* ───────── AFTER: Liquid Glass, max ───────── */
   .pop.after {
-    background: linear-gradient(180deg, rgba(44,44,52,.62), rgba(28,28,34,.72));
-    -webkit-backdrop-filter: blur(34px) saturate(1.9);
-    backdrop-filter: blur(34px) saturate(1.9);
-    border:1px solid rgba(255,255,255,.18);
-    box-shadow: 0 22px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14);
+    border-radius:24px;
+    background: linear-gradient(170deg, rgba(255,255,255,.22) 0%, rgba(210,220,255,.10) 22%, rgba(40,40,52,.34) 55%, rgba(24,24,30,.44) 100%);
+    -webkit-backdrop-filter: blur(34px) saturate(2.3) brightness(1.12) contrast(1.03);
+    backdrop-filter: blur(34px) saturate(2.3) brightness(1.12) contrast(1.03);
+    border:1px solid rgba(255,255,255,.32);
+    box-shadow:
+      0 30px 80px rgba(0,0,0,.62),
+      0 4px 18px rgba(0,0,0,.35),
+      inset 0 1.5px 0 rgba(255,255,255,.65),
+      inset 0 -1px 0 rgba(255,255,255,.12),
+      inset 0 0 0 1px rgba(255,255,255,.07);
   }
-  .pop.after .row { position:relative; transition: background .12s ease; border-radius:9px; margin:0 5px; }
-  .pop.after .row + .row { border-top:0; }
-  .pop.after .row::after { content:""; position:absolute; left:30px; right:14px; top:0; height:1px; background:rgba(255,255,255,.10); }
-  .pop.after .row:first-of-type::after { display:none; }
-  .pop.after .row:hover { background:rgba(255,255,255,.09); }
-  .pop.after .row:hover::after, .pop.after .row:hover + .row::after { opacity:0; }
-  .pop.after .bar { height:6px; box-shadow: inset 0 1px 1px rgba(0,0,0,.35); }
-  .pop.after .bar > i { transition: width .55s cubic-bezier(.3, .8, .3, 1); box-shadow: 0 0 10px rgba(48,209,88,.35); }
-  .pop.after .pct { transition: color .2s; }
-  .pop.after .pct.bump { animation: bump .35s ease; }
-  @keyframes bump { 0%{ transform:scale(1); } 40%{ transform:scale(1.14); } 100%{ transform:scale(1); } }
-  .pop.after .pct { display:inline-block; transform-origin: right center; }
-  .pop.after .ib.spin svg { animation: spin .7s linear; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .pop.after .divider-lite { height:1px; margin:0 14px; background:rgba(255,255,255,.08); }
-  .tooltip {
-    position:absolute; right:12px; top:44px; z-index:5; pointer-events:none; opacity:0;
-    transform: translateY(-3px); transition: opacity .15s ease, transform .15s ease;
-    background: rgba(30,30,36,.92); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-    border:1px solid rgba(255,255,255,.2); border-radius:8px; padding:6px 9px; font-size:10.5px; color:var(--text);
-    box-shadow: 0 8px 24px rgba(0,0,0,.5); white-space:nowrap;
+  /* specular sweep + cool caustic, clipped to the glass */
+  .pop.after::before {
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:1;
+    background:
+      radial-gradient(90% 55% at 10% -10%, rgba(255,255,255,.48), transparent 55%),
+      radial-gradient(55% 40% at 106% 112%, rgba(120,200,255,.30), transparent 62%),
+      radial-gradient(40% 30% at 50% 118%, rgba(255,255,255,.16), transparent 70%);
+    mix-blend-mode: screen; opacity:.85;
   }
-  .pop.after .head:hover .tooltip { opacity:1; transform: translateY(0); }
-  .hintbar { width:404px; font-size:11px; color:var(--text-3); }
-  .hintbar kbd { font:10px var(--mono); background:#1d1d22; border:1px solid rgba(255,255,255,.14); border-radius:4px; padding:1px 5px; color:var(--text-2); }
+  .pop.after > * { position:relative; z-index:2; }
+  .pop.after .head { padding:12px 12px 9px 14px; }
 
-  /* ── Settings windows ── */
-  .win { width:520px; border-radius:12px; overflow:hidden; color:var(--text); box-shadow:0 18px 50px rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.12); }
-  .win.before { background:#232323; }
-  .titlebar { display:flex; align-items:center; height:28px; padding:0 12px; background:rgba(128,128,128,.16); border-bottom:1px solid rgba(255,255,255,.08); }
+  /* glass capsule segmented control with sliding thumb */
+  .gseg { display:inline-flex; position:relative; background:rgba(255,255,255,.12); border-radius:999px; padding:2px;
+    border:1px solid rgba(255,255,255,.26);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 2px rgba(0,0,0,.22), 0 2px 6px rgba(0,0,0,.22); }
+  .gseg .thumb { position:absolute; top:2px; bottom:2px; left:2px; width:calc(50% - 2px); border-radius:999px;
+    background: linear-gradient(180deg, rgba(255,255,255,.50), rgba(255,255,255,.24));
+    box-shadow: 0 1px 3px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6);
+    transition: transform .24s cubic-bezier(.3,.9,.3,1); }
+  .gseg button { position:relative; z-index:1; flex:1; border:0; background:transparent; color:rgba(255,255,255,.62);
+    font:inherit; font-size:10.5px; font-weight:600; padding:3px 10px; cursor:pointer; border-radius:999px; white-space:nowrap; }
+  .gseg button.on { color:#fff; }
+  .gseg.right .thumb { transform: translateX(100%); }
+
+  /* glass circle icon buttons */
+  .pop.after .ib { width:26px; height:26px; border-radius:50%;
+    background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08));
+    border:1px solid rgba(255,255,255,.26);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 1px 4px rgba(0,0,0,.25);
+    color:rgba(255,255,255,.85); transition: transform .1s ease, background .15s ease; }
+  .pop.after .ib:hover { background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.14)); color:#fff; }
+  .pop.after .ib:active { transform: scale(.94); }
+  .pop.after .ib.spin svg { animation: spin .7s cubic-bezier(.4,.2,.2,1); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* rows: glass highlight capsule on hover, hairlines fade away */
+  .pop.after .row { position:relative; padding:9px 12px; margin:1px 6px; border-radius:14px;
+    transition: background .14s ease, box-shadow .14s ease; border-top:0; }
+  .pop.after .row::after { content:""; position:absolute; left:28px; right:12px; top:0; height:1px;
+    background: linear-gradient(90deg, rgba(255,255,255,.16), rgba(255,255,255,.03)); }
+  .pop.after .row:first-of-type::after { display:none; }
+  .pop.after .row:hover {
+    background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.10));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.40), 0 2px 8px rgba(0,0,0,.25);
+  }
+  .pop.after .row:hover::after, .pop.after .row:hover + .row::after { opacity:0; }
+
+  /* bars: glass track + glowing fill */
+  .pop.after .bar { height:6px; background:rgba(255,255,255,.16);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.35), inset 0 0 0 .5px rgba(255,255,255,.14); }
+  .pop.after .bar > i { transition: width .55s cubic-bezier(.3,.8,.3,1), background .25s;
+    background: linear-gradient(90deg, #34c759, #8ef5a6);
+    box-shadow: 0 0 12px rgba(48,209,88,.55), inset 0 1px 0 rgba(255,255,255,.55); }
+  .pop.after .bar > i.warn { background: linear-gradient(90deg,#ffb300,#ffe066); box-shadow:0 0 12px rgba(255,214,10,.5), inset 0 1px 0 rgba(255,255,255,.5); }
+  .pop.after .bar > i.bad { background: linear-gradient(90deg,#ff3b30,#ff8a80); box-shadow:0 0 12px rgba(255,69,58,.5), inset 0 1px 0 rgba(255,255,255,.5); }
+  .pop.after .pct.bump { animation: bump .4s cubic-bezier(.3,1.4,.4,1); }
+  @keyframes bump { 0%{ transform:scale(1); } 45%{ transform:scale(1.18); } 100%{ transform:scale(1); } }
+
+  /* footer: glass bar + glass pill button */
+  .pop.after .foot { background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.02));
+    border-top:1px solid rgba(255,255,255,.16); padding:9px 12px 9px 14px; }
+  .pop.after .gpill { border:1px solid rgba(255,255,255,.24); border-radius:999px; padding:3px 12px;
+    background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.06));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 1px 3px rgba(0,0,0,.25);
+    color:#fff; font:inherit; font-size:11px; font-weight:550; cursor:pointer; }
+  .pop.after .gpill:hover { background: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.12)); }
+
+  /* glass tooltip */
+  .tooltip { position:absolute; right:8px; top:42px; z-index:6; pointer-events:none; opacity:0; transform: translateY(-4px) scale(.97);
+    transition: opacity .16s ease, transform .16s ease;
+    background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(60,60,72,.55));
+    -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+    border:1px solid rgba(255,255,255,.38); border-radius:12px; padding:6px 10px; font-size:10.5px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.5); white-space:nowrap; }
+  .pop.after .head:hover .tooltip { opacity:1; transform: translateY(0) scale(1); }
+
+  .hintbar { width:420px; font-size:11px; color:var(--text-3); }
+  .hintbar code { font:10px var(--mono); color:var(--text-2); }
+
+  /* ───────── Settings ───────── */
+  .win { width:540px; border-radius:12px; overflow:hidden; color:var(--text); border:1px solid rgba(255,255,255,.12); position:relative; }
+  .win.before { background:#232323; box-shadow:0 18px 50px rgba(0,0,0,.55); }
+  .titlebar { display:flex; align-items:center; height:28px; padding:0 12px; background:rgba(128,128,128,.16); border-bottom:1px solid rgba(255,255,255,.08); position:relative; z-index:2; }
   .lights { display:flex; gap:6px; }
   .lights i { width:11px; height:11px; border-radius:99px; display:block; }
   .lights .r { background:#ff5f57; } .lights .y { background:#febc2e; } .lights .g { background:#28c840; }
   .wtitle { margin:0 auto; font-size:11.5px; color:var(--text-2); font-weight:550; }
-  .win.before .shead { display:flex; align-items:center; gap:7px; padding:14px 16px 8px; }
-  .win.before h2 { font-size:15px; margin:0; font-weight:650; }
+  .shead { display:flex; align-items:center; gap:7px; padding:14px 16px 8px; }
+  .shead h2, .toolbar h2 { font-size:14px; margin:0; font-weight:650; }
   .srow { display:flex; align-items:center; gap:10px; padding:9px 12px; }
   .srow .picon { width:18px; height:18px; }
   .sname { font-size:13px; font-weight:550; }
@@ -133,42 +196,53 @@
   .more { color:var(--text-2); font-size:14px; padding:0 4px; }
   .div { height:1px; background:rgba(255,255,255,.08); margin:0 12px 0 50px; }
 
-  /* AFTER settings: toolbar + tabs, materials */
   .win.after {
-    background: linear-gradient(180deg, rgba(46,46,54,.72), rgba(30,30,36,.82));
-    -webkit-backdrop-filter: blur(34px) saturate(1.8); backdrop-filter: blur(34px) saturate(1.8);
-    border:1px solid rgba(255,255,255,.2);
-    box-shadow: 0 22px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14);
+    background: linear-gradient(170deg, rgba(255,255,255,.20) 0%, rgba(40,40,52,.36) 45%, rgba(24,24,30,.46) 100%);
+    -webkit-backdrop-filter: blur(34px) saturate(2.2) brightness(1.1); backdrop-filter: blur(34px) saturate(2.2) brightness(1.1);
+    border:1px solid rgba(255,255,255,.30);
+    box-shadow: 0 30px 80px rgba(0,0,0,.62), inset 0 1.5px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(255,255,255,.1);
   }
-  .win.after .titlebar { background:rgba(255,255,255,.05); }
+  .win.after::before { content:""; position:absolute; inset:0; pointer-events:none; z-index:1;
+    background: radial-gradient(85% 50% at 8% -10%, rgba(255,255,255,.40), transparent 55%),
+                radial-gradient(50% 40% at 108% 112%, rgba(120,200,255,.25), transparent 62%);
+    mix-blend-mode: screen; opacity:.8; border-radius:inherit; }
+  .win.after > * { position:relative; z-index:2; }
   .toolbar { display:flex; align-items:center; gap:10px; padding:10px 14px 8px; }
-  .toolbar h2 { font-size:14px; margin:0; font-weight:650; }
-  .tabs { display:inline-flex; background:rgba(128,128,128,.26); border-radius:8px; padding:2px; gap:2px; margin-left:auto; }
-  .tabs button { border:0; background:transparent; color:var(--text-2); font:inherit; font-size:11.5px; font-weight:550; padding:4px 11px; border-radius:6px; cursor:pointer; }
-  .tabs button.on { background:rgba(255,255,255,.24); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.3); }
-  .pane { padding:6px 4px 12px; }
+  .tabs { display:inline-flex; position:relative; background:rgba(255,255,255,.12); border-radius:999px; padding:2px; margin-left:auto;
+    border:1px solid rgba(255,255,255,.26); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 2px 6px rgba(0,0,0,.2); }
+  .tabs .thumb { position:absolute; top:2px; bottom:2px; border-radius:999px;
+    background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.22));
+    box-shadow: 0 1px 3px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6);
+    transition: left .22s cubic-bezier(.3,.9,.3,1), width .22s cubic-bezier(.3,.9,.3,1); }
+  .tabs button { position:relative; z-index:1; border:0; background:transparent; color:rgba(255,255,255,.62); font:inherit; font-size:11.5px; font-weight:600; padding:4px 12px; border-radius:999px; cursor:pointer; }
+  .tabs button.on { color:#fff; }
+  .pane { padding:4px 4px 12px; }
   .pane[hidden] { display:none; }
-  .setrow { display:flex; align-items:center; gap:12px; padding:8px 12px; border-radius:8px; }
-  .setrow:hover { background:rgba(255,255,255,.07); }
+  .setrow { display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:12px; transition: background .14s; }
+  .setrow:hover { background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.08));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.32); }
   .set-label { font-size:12.5px; }
   .set-desc { font-size:10.5px; color:var(--text-3); margin-top:1px; }
   .set-right { margin-left:auto; }
-  .switch { width:34px; height:20px; border-radius:99px; background:rgba(128,128,128,.4); position:relative; cursor:pointer; border:0; }
-  .switch.on { background:#30d158; }
-  .switch i { position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:99px; background:#fff; transition:left .14s ease; }
-  .switch.on i { left:16px; }
-  .selectbox { font:inherit; font-size:11.5px; background:rgba(255,255,255,.1); color:var(--text); border:1px solid rgba(255,255,255,.16); border-radius:6px; padding:3px 8px; }
-  .statustag { font-size:10px; color:var(--text-3); margin-left:6px; }
-  .note { max-width:960px; color:var(--text-2); font-size:12.5px; line-height:1.6; }
+  .switch { width:36px; height:21px; border-radius:99px; background:rgba(255,255,255,.18); position:relative; cursor:pointer; border:1px solid rgba(255,255,255,.22);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.3); }
+  .switch.on { background: linear-gradient(180deg, #4be06f, #26b64b); border-color: rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 10px rgba(48,209,88,.35); }
+  .switch i { position:absolute; top:1.5px; left:2px; width:17px; height:17px; border-radius:99px; background: linear-gradient(180deg,#fff,#e9e9ee);
+    box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: left .16s cubic-bezier(.3,.9,.3,1); }
+  .switch.on i { left:17px; }
+  .selectbox { font:inherit; font-size:11.5px; background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.24); border-radius:8px; padding:3px 8px; }
+  .statustag { font-size:10.5px; color:var(--text-2); }
+  .note { max-width:960px; color:var(--text-2); font-size:12.5px; line-height:1.65; }
   .note b { color:var(--text); font-weight:600; }
   .note ul { margin:6px 0 0; padding-left:18px; }
-  .pill { display:inline-block; font-size:10px; padding:1px 7px; border-radius:99px; background:rgba(95,211,255,.14); color:#8fe0ff; margin-right:6px; }
+  .note code { font:11px var(--mono); color:#a5e9ff; }
+  .pill { display:inline-block; font-size:10px; padding:1px 7px; border-radius:99px; background:rgba(95,211,255,.16); color:#9fe8ff; margin-right:6px; }
 </style>
 </head>
 <body>
 
-<h1>AI Roster — native polish: before / after</h1>
-<p class="lede">Left: <b>what ships today</b> (flat popover, static bars, custom window). Right: <b>proposed polish</b> — translucent vibrancy over the desktop, animated numbers/bars on refresh, hover state + tooltip, and a real Settings window with toolbar, tabs, launch-at-login and notifications. Same dense worst-first layout — no cards back. <b>Hover the After popover and click its refresh icon.</b></p>
+<h1>AI Roster — Liquid Glass: before / after</h1>
+<p class="lede">Left: <b>what ships today</b> (flat panel). Right: <b>Liquid Glass, pushed</b> — tinted refractive glass with specular edges, glass capsule controls with a sliding thumb, glass row-hover, glowing bars, glass tooltip and a matching Settings window. Hover the After popover, click its refresh icon, and try its Worst/Grouped thumb &amp; the Settings tabs.</p>
 
 <h2 class="section">Popover</h2>
 <div class="cols">
@@ -177,13 +251,10 @@
   <div class="col">
     <div class="tag before">Before — current</div>
     <div class="desk">
-      <div class="caption">desktop (flat panel — no blur)</div>
+      <div class="caption">desktop · flat panel, no refraction</div>
       <div class="pop before">
         <div class="head">
-          <div>
-            <div class="title">AI Roster</div>
-            <div class="sub">Updated 8:25 PM</div>
-          </div>
+          <div><div class="title">AI Roster</div><div class="sub">Updated 8:25 PM</div></div>
           <span class="spacer"></span>
           <div class="seg"><button class="on">Worst</button><button>Grouped</button></div>
           <button class="ib" title="Refresh"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"/><path d="M13.4 2.8v2.7h-2.7"/></svg></button>
@@ -191,79 +262,67 @@
         </div>
         <div class="row"><span class="picon claude"></span><div>
           <div class="l1"><span class="name">Personal</span><span class="prov">Claude</span><span class="plan">Ultra</span><span class="spacer"></span><span class="pct num" style="color:var(--green)">62%</span></div>
-          <div class="bar"><i style="width:62%"></i></div>
-          <div class="meta">7-day · resets in 2d 19h</div></div></div>
+          <div class="bar"><i style="width:62%"></i></div><div class="meta">7-day · resets in 2d 19h</div></div></div>
         <div class="row"><span class="picon claude"></span><div>
           <div class="l1"><span class="name">Work</span><span class="prov">Claude</span><span class="plan">Ultra</span><span class="spacer"></span><span class="pct num" style="color:var(--green)">62%</span></div>
-          <div class="bar"><i style="width:62%"></i></div>
-          <div class="meta">7-day · resets in 2d 19h</div></div></div>
+          <div class="bar"><i style="width:62%"></i></div><div class="meta">7-day · resets in 2d 19h</div></div></div>
         <div class="row"><span class="picon chatgpt"></span><div>
           <div class="l1"><span class="name">alex@example.com</span><span class="prov">ChatGPT</span><span class="plan">Pro Lite</span><span class="spacer"></span><span class="pct num" style="color:var(--green)">40%</span></div>
-          <div class="bar"><i style="width:40%"></i></div>
-          <div class="meta">7-day · resets in 3d 19h</div></div></div>
+          <div class="bar"><i style="width:40%"></i></div><div class="meta">7-day · resets in 3d 19h</div></div></div>
         <div class="row"><span class="picon chatgpt"></span><div>
           <div class="l1"><span class="name">Work</span><span class="prov">ChatGPT</span><span class="plan">Pro Lite</span><span class="spacer"></span><span class="pct num" style="color:var(--green)">40%</span></div>
-          <div class="bar"><i style="width:40%"></i></div>
-          <div class="meta">7-day · resets in 3d 19h</div></div></div>
+          <div class="bar"><i style="width:40%"></i></div><div class="meta">7-day · resets in 3d 19h</div></div></div>
         <div class="row"><span class="picon lunaroute"></span><div>
           <div class="l1"><span class="name">LunaRoute</span><span class="prov">LunaRoute</span><span class="plan">Teams</span><span class="spacer"></span><span class="pct num" style="color:var(--green)">3 / 10</span></div>
-          <div class="bar"><i style="width:30%"></i></div>
-          <div class="meta">lanes · overflow 2/30 · peak 7 · 1.7B tokens</div></div></div>
+          <div class="bar"><i style="width:30%"></i></div><div class="meta">lanes · overflow 2/30 · peak 7 · 1.7B tokens</div></div></div>
         <div class="foot"><span class="spacer"></span><button class="linkbtn">Quit</button></div>
       </div>
     </div>
-    <div class="hintbar">Flat <code>#232323</code> fill, no vibrancy · rows don't respond to hover · values/bars snap on refresh.</div>
+    <div class="hintbar">Flat <code>#232323</code> fill, static values, no hover, square toggle.</div>
   </div>
 
   <!-- AFTER -->
   <div class="col">
-    <div class="tag after">After — native polish</div>
+    <div class="tag after">After — Liquid Glass (max)</div>
     <div class="desk">
-      <div class="caption">desktop (vibrancy: blur + saturation shows through)</div>
+      <div class="caption">desktop · glass refracts what's behind</div>
+      <div class="stripes"></div>
+      <div class="blob b1"></div><div class="blob b2"></div>
       <div class="pop after" id="afterPop">
         <div class="head">
-          <div>
-            <div class="title">AI Roster</div>
-            <div class="sub" id="updated">Updated 8:25 PM</div>
-          </div>
+          <div><div class="title">AI Roster</div><div class="sub" id="updated">Updated 8:25 PM</div></div>
           <span class="spacer"></span>
-          <div class="seg"><button class="on">Worst</button><button>Grouped</button></div>
+          <div class="gseg" id="gseg"><div class="thumb"></div><button class="on">Worst</button><button>Grouped</button></div>
           <button class="ib" id="refreshBtn" title="Refresh"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"/><path d="M13.4 2.8v2.7h-2.7"/></svg></button>
           <button class="ib" title="Settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.13 1.13M11.27 11.27l1.13 1.13M12.4 3.6l-1.13 1.13M4.73 11.27L3.6 12.4"/></svg></button>
           <div class="tooltip">Click to refresh · next auto in 4m</div>
         </div>
         <div class="row"><span class="picon claude"></span><div>
           <div class="l1"><span class="name">Personal</span><span class="prov">Claude</span><span class="plan">Ultra</span><span class="spacer"></span><span class="pct num barpct" style="color:var(--green)">62%</span></div>
-          <div class="bar"><i class="barfill" style="width:62%"></i></div>
-          <div class="meta">7-day · resets in 2d 19h</div></div></div>
+          <div class="bar"><i class="barfill" style="width:62%"></i></div><div class="meta">7-day · resets in 2d 19h</div></div></div>
         <div class="row"><span class="picon claude"></span><div>
           <div class="l1"><span class="name">Work</span><span class="prov">Claude</span><span class="plan">Ultra</span><span class="spacer"></span><span class="pct num barpct" style="color:var(--green)">62%</span></div>
-          <div class="bar"><i class="barfill" style="width:62%"></i></div>
-          <div class="meta">7-day · resets in 2d 19h</div></div></div>
+          <div class="bar"><i class="barfill" style="width:62%"></i></div><div class="meta">7-day · resets in 2d 19h</div></div></div>
         <div class="row"><span class="picon chatgpt"></span><div>
           <div class="l1"><span class="name">alex@example.com</span><span class="prov">ChatGPT</span><span class="plan">Pro Lite</span><span class="spacer"></span><span class="pct num barpct" style="color:var(--green)">40%</span></div>
-          <div class="bar"><i class="barfill" style="width:40%"></i></div>
-          <div class="meta">7-day · resets in 3d 19h</div></div></div>
+          <div class="bar"><i class="barfill" style="width:40%"></i></div><div class="meta">7-day · resets in 3d 19h</div></div></div>
         <div class="row"><span class="picon chatgpt"></span><div>
           <div class="l1"><span class="name">Work</span><span class="prov">ChatGPT</span><span class="plan">Pro Lite</span><span class="spacer"></span><span class="pct num barpct" style="color:var(--green)">40%</span></div>
-          <div class="bar"><i class="barfill" style="width:40%"></i></div>
-          <div class="meta">7-day · resets in 3d 19h</div></div></div>
+          <div class="bar"><i class="barfill" style="width:40%"></i></div><div class="meta">7-day · resets in 3d 19h</div></div></div>
         <div class="row"><span class="picon lunaroute"></span><div>
           <div class="l1"><span class="name">LunaRoute</span><span class="prov">LunaRoute</span><span class="plan">Teams</span><span class="spacer"></span><span class="pct num barpct" style="color:var(--green)">3 / 10</span></div>
-          <div class="bar"><i class="barfill" style="width:30%"></i></div>
-          <div class="meta">lanes · overflow 2/30 · peak 7 · 1.7B tokens</div></div></div>
-        <div class="foot"><span class="muted num">Updated 8:25 PM</span><span class="spacer"></span><button class="linkbtn">Quit</button></div>
+          <div class="bar"><i class="barfill" style="width:30%"></i></div><div class="meta">lanes · overflow 2/30 · peak 7 · 1.7B tokens</div></div></div>
+        <div class="foot"><span class="muted num">Updated 8:25 PM</span><span class="spacer"></span><button class="gpill">Quit</button></div>
       </div>
     </div>
-    <div class="hintbar">Blur+saturate vibrancy with 1px inner highlight · hover row highlight (hairline hides) · animated bar fill + number bump on refresh · hover the refresh area for a tooltip.</div>
+    <div class="hintbar">Tinted glass (blur 34 · saturate 2.3 · brightness 1.12) + specular top-left sweep & cool caustic · glass capsule toggle with sliding thumb · glass circle buttons · glass row-hover with hairlines vanishing · glowing gradient bars · glass tooltip &amp; pill button.</div>
   </div>
 </div>
 
 <h2 class="section">Settings window</h2>
 <div class="cols">
-  <!-- BEFORE -->
   <div class="col">
-    <div class="tag before">Before — custom plain window</div>
+    <div class="tag before">Before — plain window</div>
     <div class="win before">
       <div class="titlebar"><div class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="wtitle">AI Roster Settings</div></div>
       <div class="shead"><h2>Accounts</h2><span class="spacer"></span><button class="linkbtn" style="border:1px solid rgba(255,255,255,.2); padding:3px 9px;">＋ Add account</button></div>
@@ -271,17 +330,16 @@
       <div class="div"></div>
       <div class="srow"><span class="grip">≡</span><span class="picon chatgpt"></span><div><div class="sname">alex@example.com <span class="plan">Pro Lite</span></div><div class="skey">22222222-…-222222222222</div></div><div class="sright"><div class="ssum" style="color:var(--green)">7-day 40%</div><div class="supd">Updated 8:25 PM</div></div><span class="more">⋯</span></div>
     </div>
-    <div class="hintbar">One plain list, no toolbar/tabs, no ⌘, shortcut, no launch-at-login or notification settings.</div>
+    <div class="hintbar">Single flat list; no toolbar/tabs, no ⌘, no launch-at-login/notifications.</div>
   </div>
 
-  <!-- AFTER -->
   <div class="col">
-    <div class="tag after">After — Settings scene: toolbar + tabs</div>
+    <div class="tag after">After — glass Settings: toolbar + glass tabs</div>
     <div class="win after">
       <div class="titlebar"><div class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="wtitle">AI Roster Settings</div></div>
       <div class="toolbar">
         <h2>Settings</h2>
-        <div class="tabs" id="tabs">
+        <div class="tabs" id="tabs"><div class="thumb" id="tabsThumb"></div>
           <button class="on" data-pane="accounts">Accounts</button>
           <button data-pane="general">General</button>
           <button data-pane="notifications">Notifications</button>
@@ -291,13 +349,13 @@
         <div class="srow"><span class="grip">≡</span><span class="picon claude"></span><div><div class="sname">Personal <span class="plan">Ultra</span></div><div class="skey">11111111-…-111111111111</div></div><div class="sright"><div class="ssum" style="color:var(--green)">7-day 62%</div><div class="supd">Updated 8:25 PM</div></div><span class="more">⋯</span></div>
         <div class="div"></div>
         <div class="srow"><span class="grip">≡</span><span class="picon chatgpt"></span><div><div class="sname">alex@example.com <span class="plan">Pro Lite</span></div><div class="skey">22222222-…-222222222222</div></div><div class="sright"><div class="ssum" style="color:var(--green)">7-day 40%</div><div class="supd">Updated 8:25 PM</div></div><span class="more">⋯</span></div>
-        <div style="padding:10px 12px 2px;"><button class="linkbtn" style="border:1px solid rgba(255,255,255,.2); padding:4px 10px;">＋ Add account</button></div>
+        <div style="padding:10px 12px 2px;"><button class="gpill">＋ Add account</button></div>
       </div>
       <div class="pane" id="pane-general" hidden>
         <div class="setrow"><div><div class="set-label">Launch at login</div><div class="set-desc">via SMAppService — no login item scripting</div></div><div class="set-right"><button class="switch on" onclick="this.classList.toggle('on')"><i></i></button></div></div>
         <div class="setrow"><div><div class="set-label">Show in menu bar</div><div class="set-desc">Which providers contribute a reading</div></div><div class="set-right"><span class="statustag">Claude · ChatGPT · LunaRoute</span></div></div>
         <div class="setrow"><div><div class="set-label">Refresh automatically</div><div class="set-desc">Timer cadence; manual refresh always available</div></div><div class="set-right"><select class="selectbox"><option>Every 5 minutes</option><option>Every 10 minutes</option></select></div></div>
-        <div class="setrow"><div><div class="set-label">Open AI Roster</div><div class="set-desc">Global shortcut (⌥⌘U)</div></div><div class="set-right"><span class="statustag">⌥⌘U</span></div></div>
+        <div class="setrow"><div><div class="set-label">Open AI Roster</div><div class="set-desc">Global shortcut</div></div><div class="set-right"><span class="statustag">⌥⌘U</span></div></div>
       </div>
       <div class="pane" id="pane-notifications" hidden>
         <div class="setrow"><div><div class="set-label">Notify when an account crosses a threshold</div><div class="set-desc">System notifications (UNUserNotificationCenter)</div></div><div class="set-right"><button class="switch on" onclick="this.classList.toggle('on')"><i></i></button></div></div>
@@ -305,29 +363,44 @@
         <div class="setrow"><div><div class="set-label">Notify before a limit resets with quota left</div><div class="set-desc">“Use it or lose it” heads-up</div></div><div class="set-right"><button class="switch" onclick="this.classList.toggle('on')"><i></i></button></div></div>
       </div>
     </div>
-    <div class="hintbar">Same translucent material as the popover · toolbar + 3 tabs · ⌘, opens it · accounts list unchanged (drag handles, ⋯ menu).</div>
+    <div class="hintbar">Same glass material as the popover · sliding glass tab thumb · glass switches · ⌘, opens it · Accounts tab unchanged (drag handles, ⋯ menu).</div>
   </div>
 </div>
 
-<h2 class="section">What changes</h2>
+<h2 class="section">Notes</h2>
 <div class="note">
   <ul>
-    <li><span class="pill">visual</span><b>Vibrancy</b> — popover + settings panels become translucent (<code>NSVisualEffectView</code> / material): blur 34 px, saturation 1.9, 1 px inner highlight; rows' hairline hides on hover so the highlight reads clean.</li>
-    <li><span class="pill">motion</span><b>Refresh feedback</b> — bar width + number transition (0.5 s ease) and a quick number “bump”; the refresh icon spins while a refresh runs; refreshed content fades 0.15 s. Respects Reduce Motion.</li>
-    <li><span class="pill">hover</span><b>Hover + tooltip</b> — row hover highlight and a real tooltip (“Click to refresh · next auto in 4m”) built as a reusable component, replacing the invisible <code>.help</code>.</li>
-    <li><span class="pill">shell</span><b>Settings scene</b> — proper toolbar + tabs (Accounts / General / Notifications), ⌘, shortcut, launch-at-login (<code>SMAppService</code>), refresh cadence, menu-bar readings, global shortcut.</li>
-    <li><span class="pill">a11y</span><b>Accessibility + system</b> — bars get accessibility values (“62% used, resets in 2d 19h”), Reduce Motion honoured, Dynamic Type where it fits.</li>
+    <li><span class="pill">how</span> On <b>macOS 26</b> this is native SwiftUI: <code>.glassEffect(.regular, in: .rect(cornerRadius: 24))</code> on the panel, <code>GlassEffectContainer(spacing: 8)</code> + <code>.glassEffectID(_, in: namespace)</code> for the segmented thumb &amp; tab morph, <code>.buttonStyle(.glass)</code> / <code>.glassProminent</code> for the circle icon buttons and pills. On macOS 14–15 fall back to <code>NSVisualEffectView</code> (popover/hudWindow material) + <code>.ultraThinMaterial</code>, same layout.</li>
+    <li><span class="pill">note</span> The real <code>MenuBarExtra</code> window on macOS 26 already adopts system Liquid Glass chrome; our <code>--render-screens</code> snapshots flatten it (plain NSWindow), which is why the current build looks more "flat" in screenshots than on your menu bar.</li>
+    <li><span class="pill">motion</span> Sliding thumbs 0.22–0.24 s cubic-bezier(.3,.9,.3,1); bar fill 0.55 s + glow; number bump 0.4 s; refresh icon spin 0.7 s; Reduce Motion → cross-fade only.</li>
+    <li><span class="pill">a11y</span> Bars get accessibility values (“62% used, resets in 2d 19h”); glass keeps ≥ 4.5:1 text contrast via the dark tint layer; Increase Contrast → solid fallback.</li>
   </ul>
 </div>
 
 <script>
-  // tabs
-  document.getElementById('tabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-pane]'); if (!btn) return;
-    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === btn));
-    document.querySelectorAll('.pane').forEach(p => p.hidden = (p.id !== 'pane-' + btn.dataset.pane));
+  // segmented thumb
+  const gseg = document.getElementById('gseg');
+  gseg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    const idx = [...gseg.querySelectorAll('button')].indexOf(btn);
+    gseg.classList.toggle('right', idx === 1);
+    gseg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === idx));
   });
-  // simulate refresh: bump numbers + animate bars
+  // tabs thumb + panes
+  const tabs = document.getElementById('tabs');
+  const thumb = document.getElementById('tabsThumb');
+  function placeThumb(btn) {
+    thumb.style.left = btn.offsetLeft + 'px';
+    thumb.style.width = btn.offsetWidth + 'px';
+  }
+  tabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-pane]'); if (!btn) return;
+    tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    document.querySelectorAll('.pane').forEach(p => p.hidden = (p.id !== 'pane-' + btn.dataset.pane));
+    placeThumb(btn);
+  });
+  window.addEventListener('load', () => placeThumb(tabs.querySelector('button.on')));
+  // refresh simulation
   const refreshBtn = document.getElementById('refreshBtn');
   let t = 0;
   refreshBtn.addEventListener('click', () => {
@@ -343,9 +416,10 @@
     document.querySelectorAll('#afterPop .barfill').forEach((el, i) => {
       const v = i === 4 ? (3 + (t % 3)) * 10 : vals[i];
       el.style.width = v + '%';
-      el.style.background = v > 90 ? 'var(--red)' : v > 70 ? 'var(--yellow)' : 'var(--green)';
+      el.classList.toggle('warn', v > 70 && v <= 90);
+      el.classList.toggle('bad', v > 90);
     });
-    const d = new Date(); document.getElementById('updated').textContent = 'Updated ' + d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+    document.getElementById('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
   });
 </script>
 </body>
