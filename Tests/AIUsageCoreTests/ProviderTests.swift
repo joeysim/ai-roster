@@ -127,6 +127,39 @@ private let lrKeysJSON = """
     }
 }
 
+@Test func claude429RateLimited() async {
+    let http = StubHTTP { _ in (429, "{}") }
+    let cred = Credential(
+        accessToken: "at-live", expiresAt: Date(timeIntervalSince1970: 1_900_000_000)
+    )
+    await #expect(throws: ProviderError.rateLimited) {
+        _ = try await ClaudeProvider().fetchUsage(
+            account: Account(provider: .claude, label: "C"),
+            credential: cred, http: http, now: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+    }
+}
+
+@Test func chatGPT429RateLimited() async {
+    let http = StubHTTP { _ in (429, "{}") }
+    await #expect(throws: ProviderError.rateLimited) {
+        _ = try await ChatGPTProvider().fetchUsage(
+            account: Account(provider: .chatgpt, label: "G"),
+            credential: Credential(accessToken: "at"), http: http, now: Date()
+        )
+    }
+}
+
+@Test func lunaRoute429RateLimited() async {
+    let http = StubHTTP { _ in (429, "{}") }
+    await #expect(throws: ProviderError.rateLimited) {
+        _ = try await LunaRouteProvider().fetchUsage(
+            account: Account(provider: .lunaroute, label: "LR"),
+            credential: Credential(accessToken: "lr_test"), http: http, now: Date()
+        )
+    }
+}
+
 @Test func providerHTTPErrorSurfacesStatus() async {
     let http = StubHTTP { _ in (500, "{}") }
     let cred = Credential(

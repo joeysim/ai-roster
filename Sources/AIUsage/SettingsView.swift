@@ -16,7 +16,7 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 480, minHeight: 340)
-        .task { await service.refreshAll() }
+        .task { await service.refreshIfStale() }
     }
 
     private var accountsList: some View {

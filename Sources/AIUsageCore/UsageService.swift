@@ -29,6 +29,10 @@ public final class UsageService {
     private let providers: [Provider: any UsageProvider]
     private let now: @Sendable () -> Date
     private var refreshTask: Task<Void, Never>?
+    private var lastAttempt: [UUID: Date] = [:]
+    private var backoffUntil: [UUID: Date] = [:]
+    private static let staleAfter: TimeInterval = 120
+    private static let rateLimitBackoff: TimeInterval = 300
 
     public init(
         store: AccountStore,
@@ -49,12 +53,29 @@ public final class UsageService {
     }
 
     public func refreshAll() async {
+        await runRefresh(Array(accounts))
+    }
+
+    /// Refresh only accounts whose last attempt is older than two minutes
+    /// (popover/settings open). Avoids hammering providers on repeated opens.
+    public func refreshIfStale() async {
+        let current = now()
+        let due = accounts.filter { account in
+            if let until = backoffUntil[account.id], until > current { return false }
+            guard let last = lastAttempt[account.id] else { return true }
+            return current.timeIntervalSince(last) >= Self.staleAfter
+        }
+        guard !due.isEmpty else { return }
+        await runRefresh(due)
+    }
+
+    private func runRefresh(_ target: [Account]) async {
         if let refreshTask {
             await refreshTask.value
             return
         }
         let task = Task { @MainActor in
-            for account in accounts {
+            for account in target {
                 await refresh(account)
             }
             refreshTask = nil
@@ -109,6 +130,8 @@ public final class UsageService {
         let remaining = accounts.filter { $0.id != id }
         accounts = remaining
         readings.removeValue(forKey: id)
+        lastAttempt.removeValue(forKey: id)
+        backoffUntil.removeValue(forKey: id)
         try? store.save(remaining)
     }
 
@@ -175,6 +198,11 @@ public final class UsageService {
     }
 
     private func refresh(_ account: Account) async {
+        let startedAt = now()
+        if let until = backoffUntil[account.id], until > startedAt {
+            return
+        }
+        lastAttempt[account.id] = startedAt
         let provider = providers[account.provider]
         do {
             guard let provider else { throw ProviderError.decoding("provider") }
@@ -185,6 +213,7 @@ public final class UsageService {
                 account: account, credential: credential, http: http, now: now()
             )
             guard accounts.contains(where: { $0.id == account.id }) else { return }
+            backoffUntil[account.id] = nil
             if let rotated = result.credential {
                 try credentials.save(rotated, account.id)
             }
@@ -198,6 +227,9 @@ public final class UsageService {
             )
         } catch {
             guard accounts.contains(where: { $0.id == account.id }) else { return }
+            if let providerError = error as? ProviderError, providerError == .rateLimited {
+                backoffUntil[account.id] = now().addingTimeInterval(Self.rateLimitBackoff)
+            }
             let previous = readings[account.id]
             let missing = previous?.reading == nil
             readings[account.id] = AccountReading(

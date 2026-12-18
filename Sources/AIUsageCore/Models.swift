@@ -157,6 +157,7 @@ public struct Credential: Codable, Equatable, Sendable {
 public enum ProviderError: Error, Equatable {
     case badCredential(String)
     case needsAuth
+    case rateLimited
     case http(Int)
     case decoding(String)
 }
@@ -166,6 +167,7 @@ extension ProviderError: LocalizedError {
         switch self {
         case .badCredential(let reason): "Couldn't read credential: \(reason)"
         case .needsAuth: "Re-auth needed — token expired or rejected"
+        case .rateLimited: "Rate limited — try again shortly"
         case .http(let code): "Server returned HTTP \(code)"
         case .decoding: "Unexpected response from server"
         }

@@ -62,8 +62,16 @@ final class MockProvider: UsageProvider, @unchecked Sendable {
     }
 }
 
+final class MutableClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current = Date(timeIntervalSince1970: 1_800_000_000)
+    var now: Date { lock.withLock { current } }
+    func advance(by seconds: TimeInterval) { lock.withLock { current = current.addingTimeInterval(seconds) } }
+}
+
 @MainActor
 struct ServiceTests {
+    let clock = MutableClock()
     let dir: URL
     let store: AccountStore
     let credentials: InMemoryCredentialStore
@@ -86,7 +94,7 @@ struct ServiceTests {
         service = UsageService(
             store: store, credentials: credentials, http: http,
             providers: [claude, chatgpt, lunaroute],
-            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+            now: { [clock] in clock.now }
         )
     }
 
@@ -251,6 +259,62 @@ struct ServiceTests {
             return
         }
         #expect(!message.contains("at-super-secret"))
+    }
+
+    @Test func rateLimitedBacksOffAndKeepsReading() async throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)])
+        ))
+        await service.refreshAll()
+        claude.outcome = .failure(.rateLimited)
+        await service.refreshAll()
+        #expect(service.readings[account.id]?.state == .stale)
+        #expect(service.readings[account.id]?.reading?.windows.first?.usedPercent == 33)
+        #expect(claude.calls.count == 2)
+        await service.refreshAll()
+        #expect(claude.calls.count == 2)
+        clock.advance(by: 301)
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 40)])
+        ))
+        await service.refreshAll()
+        #expect(claude.calls.count == 3)
+        #expect(service.readings[account.id]?.state == .ok)
+        #expect(service.readings[account.id]?.reading?.windows.first?.usedPercent == 40)
+    }
+
+    @Test func rateLimitedWithNoReadingIsError() async throws {
+        let account = try importOne(of: .claude, label: "Claude")
+        claude.outcome = .failure(.rateLimited)
+        await service.refreshAll()
+        #expect(service.readings[account.id]?.state == .error("Rate limited — try again shortly"))
+    }
+
+    @Test func refreshIfStaleSkipsWithinTwoMinutes() async throws {
+        _ = try importOne(of: .claude, label: "Claude")
+        await service.refreshIfStale()
+        #expect(claude.calls.count == 1)
+        await service.refreshIfStale()
+        #expect(claude.calls.count == 1)
+        await service.refreshAll()
+        #expect(claude.calls.count == 2)
+        clock.advance(by: 121)
+        await service.refreshIfStale()
+        #expect(claude.calls.count == 3)
+    }
+
+    @Test func refreshIfStaleRespectsRateLimitBackoff() async throws {
+        _ = try importOne(of: .claude, label: "Claude")
+        claude.outcome = .failure(.rateLimited)
+        await service.refreshIfStale()
+        #expect(claude.calls.count == 1)
+        clock.advance(by: 130)
+        await service.refreshIfStale()
+        #expect(claude.calls.count == 1)
+        clock.advance(by: 180)
+        await service.refreshIfStale()
+        #expect(claude.calls.count == 2)
     }
 
     // MARK: removeAccount

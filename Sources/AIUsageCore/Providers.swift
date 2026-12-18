@@ -32,6 +32,7 @@ private func makeRequest(_ url: URL, method: String = "GET", token: String? = ni
 
 private func checkStatus(_ response: HTTPURLResponse) throws {
     if response.statusCode == 401 { throw ProviderError.needsAuth }
+    if response.statusCode == 429 { throw ProviderError.rateLimited }
     guard (200..<300).contains(response.statusCode) else {
         throw ProviderError.http(response.statusCode)
     }
@@ -84,6 +85,7 @@ public struct ClaudeProvider: UsageProvider {
         ])
         let (data, response) = try await http.send(request)
         if response.statusCode == 400 || response.statusCode == 401 { throw ProviderError.needsAuth }
+        if response.statusCode == 429 { throw ProviderError.rateLimited }
         guard (200..<300).contains(response.statusCode) else { throw ProviderError.http(response.statusCode) }
         let decoded = try decodeRefresh(RefreshResponse.self, data, "claude refresh")
         return Credential(
@@ -129,6 +131,7 @@ public struct ChatGPTProvider: UsageProvider {
             ])
             let (refreshData, refreshResponse) = try await http.send(request)
             if refreshResponse.statusCode == 400 || refreshResponse.statusCode == 401 { throw ProviderError.needsAuth }
+            if refreshResponse.statusCode == 429 { throw ProviderError.rateLimited }
             guard (200..<300).contains(refreshResponse.statusCode) else {
                 throw ProviderError.http(refreshResponse.statusCode)
             }

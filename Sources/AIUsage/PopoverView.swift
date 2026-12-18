@@ -16,7 +16,7 @@ struct PopoverView: View {
             }
         }
         .frame(width: 340)
-        .task { await service.refreshAll() }
+        .task { await service.refreshIfStale() }
     }
 
     private var content: some View {
