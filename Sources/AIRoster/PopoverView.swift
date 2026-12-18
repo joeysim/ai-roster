@@ -29,12 +29,9 @@ struct PopoverView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
-                    RosterGlyph(size: 13)
-                    Text("AI Roster").font(.system(size: 13, weight: .semibold))
-                }
-                Text(updatedText).font(.system(size: 10.5)).foregroundStyle(.tertiary)
+            HStack(spacing: 5) {
+                RosterGlyph(size: 13)
+                Text("AI Roster").font(.system(size: 13, weight: .semibold))
             }
             Spacer()
             GlassSegmentedControl(
