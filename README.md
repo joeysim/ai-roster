@@ -4,7 +4,7 @@
 of each AI subscription you've used — every Claude account, every ChatGPT
 account, and LunaRoute — at a glance.
 
-![App icon](docs/branding/app-icon-concept.png)
+![App icon](docs/branding/app-icon.png)
 
 ![Popover](docs/screenshots/popover.png)
 

@@ -27,7 +27,10 @@ struct PopoverView: View {
     private var header: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("AI Roster").font(.system(size: 13, weight: .semibold))
+                HStack(spacing: 5) {
+                    RosterGlyph(size: 13)
+                    Text("AI Roster").font(.system(size: 13, weight: .semibold))
+                }
                 Text(updatedText).font(.system(size: 10.5)).foregroundStyle(.tertiary)
             }
             Spacer()
@@ -104,6 +107,9 @@ struct PopoverView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
+            RosterGlyph(size: 32)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 2)
             Text("No accounts yet").font(.system(size: 13, weight: .semibold))
             Text("Paste a Claude, ChatGPT or LunaRoute credential to start tracking usage.")
                 .font(.system(size: 11.5))

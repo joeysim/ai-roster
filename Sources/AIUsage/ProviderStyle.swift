@@ -103,3 +103,30 @@ func capacityHistoryText(_ capacity: LunaRouteCapacity) -> String? {
     if let queued = capacity.queuedPct7d, queued > 0 { parts.append("queued \(shortNumber(queued))%") }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
 }
+
+
+/// Vector, template-rendered "roster rows" glyph: three accounts (dots) with
+/// usage bars of decreasing length. Used as the app's brand mark in the UI.
+struct RosterGlyph: View {
+    var size: CGFloat = 16
+
+    var body: some View {
+        Canvas { context, canvasSize in
+            let u = canvasSize.width / 16
+            let rows: [(y: CGFloat, barWidth: CGFloat)] = [(3.4, 8.5), (8.0, 6.5), (12.6, 4.5)]
+            for row in rows {
+                let dot = CGRect(
+                    x: (2.7 - 1.7) * u, y: (row.y - 1.7) * u,
+                    width: 3.4 * u, height: 3.4 * u
+                )
+                context.fill(Path(ellipseIn: dot), with: .foreground)
+                let bar = CGRect(
+                    x: 6 * u, y: (row.y - 1.0) * u,
+                    width: row.barWidth * u, height: 2 * u
+                )
+                context.fill(Path(roundedRect: bar, cornerRadius: u), with: .foreground)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}

@@ -81,7 +81,8 @@ struct SettingsView: View {
 
     private var accountsList: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            HStack(spacing: 7) {
+                RosterGlyph(size: 16)
                 Text("Accounts").font(.headline)
                 Spacer()
                 Button {
