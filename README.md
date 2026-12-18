@@ -31,7 +31,7 @@ accounts, click **Add account** and paste that account's credential:
 | Provider | What to paste |
 | --- | --- |
 | Claude | easiest: **Connect with browser…** in Add account (signs in to claude.ai, captures the session cookie). Or paste the Claude Code credential JSON: `security find-generic-password -s "Claude Code-credentials" -w`, or `~/.claude-work/.credentials.json` after `CLAUDE_CONFIG_DIR=~/.claude-work claude auth login` |
-| ChatGPT | the contents of `~/.codex/auth.json` (or `$CODEX_HOME/auth.json` from another account) |
+| ChatGPT | easiest: **Connect with browser…** in Add account (runs `codex login` in an isolated profile and imports the session). Or paste the contents of `~/.codex/auth.json` (or `$CODEX_HOME/auth.json` from another account) |
 | LunaRoute | the `lr_…` key (`lunaroute.access` in `~/.pi/agent/auth.json`) |
 
 Credentials are stored in the login Keychain (service `com.joeysimhon.aiusage`)

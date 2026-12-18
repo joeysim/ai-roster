@@ -28,6 +28,15 @@ struct AddAccountView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(busy)
+            } else if provider == .chatgpt {
+                Button {
+                    connectChatGPT()
+                } label: {
+                    Label("Connect with browser…", systemImage: "globe")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(busy)
             }
             Text(hint)
                 .font(.caption2)
@@ -60,9 +69,29 @@ struct AddAccountView: View {
         case .claude:
             "Recommended: Connect with browser — sign in to claude.ai once and the app saves the session cookie automatically (separate rate limit from Claude Code's OAuth endpoint).\nOr paste a Claude Code credential JSON: security find-generic-password -s \"Claude Code-credentials\" -w"
         case .chatgpt:
-            "Paste the contents of ~/.codex/auth.json (or $CODEX_HOME/auth.json from another account)."
+            "Recommended: Connect with browser — signs in with codex login in an isolated profile and imports the session automatically (opens your browser; needs the codex CLI).\nOr paste the contents of ~/.codex/auth.json (or $CODEX_HOME/auth.json from another account)."
         case .lunaroute:
             "Paste your lr_… key (lunaroute.access in ~/.pi/agent/auth.json)."
+        }
+    }
+
+    private func connectChatGPT() {
+        errorMessage = nil
+        busy = true
+        Task { @MainActor in
+            do {
+                let authJSON = try await CodexLogin.signIn()
+                let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+                try await service.addAccount(
+                    provider: .chatgpt,
+                    pasted: authJSON,
+                    label: trimmed.isEmpty ? nil : trimmed
+                )
+                onDone()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            busy = false
         }
     }
 
