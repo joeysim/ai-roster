@@ -1,5 +1,5 @@
 import AppKit
-import AIUsageCore
+import AIRosterCore
 
 /// Renders the whole menu bar title (favicon + value per segment) into one
 /// template NSImage. A custom HStack inside `MenuBarExtra`'s label only drew

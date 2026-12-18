@@ -1,5 +1,5 @@
 import SwiftUI
-import AIUsageCore
+import AIRosterCore
 
 struct AddAccountView: View {
     @Environment(UsageService.self) private var service

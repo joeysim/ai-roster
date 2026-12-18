@@ -34,7 +34,7 @@ LunaRoute lane stats when the server exposes them.
   red (>90%), drawn with a custom capsule `UsageBar` because macOS's linear
   `ProgressView` ignores `.tint`. LunaRoute lane usage uses the same
   thresholds (saturated = red).
-- **Design review harness.** `AIUsage --render-screens <dir>` writes 2x
+- **Design review harness.** `AIRoster --render-screens <dir>` writes 2x
   snapshots of the popover, settings window, add-account view and menu bar
   title via offscreen `NSHostingView` windows, then exits.
 

@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import AIUsageCore
+import AIRosterCore
 
 struct PopoverView: View {
     @Environment(UsageService.self) private var service

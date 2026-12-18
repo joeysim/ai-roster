@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import AIUsageCore
+import AIRosterCore
 
 /// The SwiftUI `Settings` scene + `SettingsLink` never surfaced a window in
 /// this accessory (menu-bar-only) app, so the settings window is managed

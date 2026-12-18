@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AIUsageCore
+@testable import AIRosterCore
 
 final class InMemoryKeychainItems: KeychainItemStore, @unchecked Sendable {
     private let lock = NSLock()
@@ -112,4 +112,33 @@ private func encodedCredential(_ credential: Credential) -> Data {
     #expect(dir.lastPathComponent == "AI Roster")
     #expect(try String(contentsOf: current.appendingPathComponent("marker"), encoding: .utf8) == "new")
     #expect(FileManager.default.fileExists(atPath: legacy.path))
+}
+
+
+@Test func legacyKeychainServiceVaultMigrates() throws {
+    let newItems = InMemoryKeychainItems()
+    let legacyItems = InMemoryKeychainItems()
+    let id = UUID()
+    let credential = Credential(sessionKey: "sk-ant-sid01-old", orgID: "org-1")
+    legacyItems.set(encodedVault([id.uuidString: credential]), account: KeychainCredentialStore.vaultAccount)
+    let store = KeychainCredentialStore(items: newItems, legacy: legacyItems)
+
+    #expect(try store.load(id) == credential)
+    let migrated = try JSONDecoder().decode([String: Credential].self, from: #require(newItems.data(account: KeychainCredentialStore.vaultAccount)))
+    #expect(migrated[id.uuidString] == credential)
+    #expect(legacyItems.data(account: KeychainCredentialStore.vaultAccount) == nil)
+}
+
+@Test func legacyKeychainServicePerAccountItemMigrates() throws {
+    let newItems = InMemoryKeychainItems()
+    let legacyItems = InMemoryKeychainItems()
+    let id = UUID()
+    let credential = Credential(accessToken: "at-old")
+    legacyItems.set(encodedCredential(credential), account: id.uuidString)
+    let store = KeychainCredentialStore(items: newItems, legacy: legacyItems)
+
+    #expect(try store.load(id) == credential)
+    #expect(legacyItems.data(account: id.uuidString) == nil)
+    let migrated = try JSONDecoder().decode([String: Credential].self, from: #require(newItems.data(account: KeychainCredentialStore.vaultAccount)))
+    #expect(migrated[id.uuidString] == credential)
 }

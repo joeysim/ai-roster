@@ -48,14 +48,14 @@ LunaRoute usage stats. One click opens a popover with the breakdown.
 ## How it works
 
 **Stack / shape.** Swift + SwiftUI (`MenuBarExtra`, `LSUIElement`, no Dock
-icon), SwiftPM package with an `AIUsageCore` library (providers, parsing,
-persistence — unit-tested) and an `AIUsage` executable target (SwiftUI views).
-`scripts/bundle.sh` wraps the built binary into `dist/AIUsage.app` with an
-Info.plist (bundle id `com.joeysimhon.aiusage`). Target macOS 14+.
+icon), SwiftPM package with an `AIRosterCore` library (providers, parsing,
+persistence — unit-tested) and an `AIRoster` executable target (SwiftUI views).
+`scripts/bundle.sh` wraps the built binary into `dist/AIRoster.app` with an
+Info.plist (bundle id `com.joeysimhon.ai-roster`). Target macOS 14+.
 
 **Storage.** Non-secret account fields (id, provider, label, account id, sort
-order) in `~/Library/Application Support/AIUsage/accounts.json`. Credentials
-in the login Keychain, service `com.joeysimhon.aiusage`, account = account id.
+order) in `~/Library/Application Support/AIRoster/accounts.json`. Credentials
+in the login Keychain, service `com.joeysimhon.ai-roster`, account = account id.
 
 **Providers** (all over plain HTTPS, `URLSession`, injectable HTTP transport
 so tests use fixture JSON):

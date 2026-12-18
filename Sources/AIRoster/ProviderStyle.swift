@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import AIUsageCore
+import AIRosterCore
 
 func providerSymbol(_ provider: Provider) -> String {
     switch provider {

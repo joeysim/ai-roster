@@ -110,7 +110,7 @@ without notice.
 ## Privacy and security
 
 - Credentials (tokens, session keys, API keys) live only in the login Keychain,
-  in a single vault item (`com.joeysimhon.aiusage` / `vault`).
+  in a single vault item (`com.joeysimhon.ai-roster` / `vault`).
 - Account labels, org/account ids, plan names and throttle timestamps live in
   `~/Library/Application Support/AI Roster/` — no secrets there.
 - No logging, no telemetry, no analytics, no third-party dependencies. Network
@@ -124,15 +124,15 @@ without notice.
 
 ```bash
 swift test                                   # 91 unit tests (Swift Testing)
-swift run AIUsage --render-screens /tmp/shots  # 2x PNGs of every screen, for design review
+swift run AIRoster --render-screens /tmp/shots  # 2x PNGs of every screen, for design review
 bash scripts/bundle.sh                       # build dist/AI Roster.app
 ```
 
-The SwiftPM executable target is still named `AIUsage` (hence `swift run AIUsage`); the app itself is **AI Roster**. Internal module names (`AIUsageCore`, `AIUsage`) and the bundle id `com.joeysimhon.aiusage` are kept for continuity with existing Credentials/Keychain data.
+The SwiftPM targets are `AIRosterCore` (library) and `AIRoster` (executable, hence `swift run AIRoster`).
 
-Layout: `Sources/AIUsageCore` (models, parsing, providers, Keychain vault,
-throttling, `UsageService`), `Sources/AIUsage` (SwiftUI views, menu bar
-composite, login windows), `Tests/AIUsageCoreTests`. Design docs live in
+Layout: `Sources/AIRosterCore` (models, parsing, providers, Keychain vault,
+throttling, `UsageService`), `Sources/AIRoster` (SwiftUI views, menu bar
+composite, login windows), `Tests/AIRosterCoreTests`. Design docs live in
 `docs/superpowers/`; HTML/TasteLab mocks in `docs/mocks/`. See `AGENTS.md` for
 project conventions.
 

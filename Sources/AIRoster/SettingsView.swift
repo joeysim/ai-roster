@@ -1,6 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
-import AIUsageCore
+import AIRosterCore
 
 struct DropIndicator: Equatable {
     var targetID: UUID

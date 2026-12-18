@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
-import AIUsageCore
+import AIRosterCore
 
 /// Offscreen screen renderer for design review:
-/// `AIUsage --render-screens <dir>` writes PNGs for every screen and exits.
+/// `AIRoster --render-screens <dir>` writes PNGs for every screen and exits.
 @MainActor
 enum ScreenDump {
     static func requestedDirectory() -> URL? {
@@ -167,7 +167,7 @@ enum Preview {
     static func service() -> UsageService {
         let store = AccountStore(
             fileURL: FileManager.default.temporaryDirectory
-                .appendingPathComponent("aiusage-preview-\(UUID().uuidString)/accounts.json")
+                .appendingPathComponent("airoster-preview-\(UUID().uuidString)/accounts.json")
         )
         return UsageService(
             store: store,

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AIUsageCore
+@testable import AIRosterCore
 
 final class StubHTTP: HTTPClient, @unchecked Sendable {
     private let handler: @Sendable (URLRequest) -> (Int, String)

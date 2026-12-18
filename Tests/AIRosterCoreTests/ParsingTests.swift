@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AIUsageCore
+@testable import AIRosterCore
 
 private func base64URL(_ s: String) -> String {
     Data(s.utf8).base64EncodedString()

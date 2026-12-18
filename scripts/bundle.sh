@@ -6,9 +6,9 @@ swift build -c release
 APP="dist/AI Roster.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/AIUsage "$APP/Contents/MacOS/AIUsage"
+cp .build/release/AIRoster "$APP/Contents/MacOS/AIRoster"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp Sources/AIUsage/Assets/*.png "$APP/Contents/Resources/"
+cp Sources/AIRoster/Assets/*.png "$APP/Contents/Resources/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 # Sign with a stable identity when available so Keychain "Always Allow"

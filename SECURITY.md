@@ -15,10 +15,10 @@ You can expect an acknowledgement within a few days.
 ## Scope notes
 
 - Credentials are stored in the login Keychain (single vault item, service
-  `com.joeysimhon.aiusage`); `accounts.json` and `throttle.json` are non-secret.
+  `com.joeysimhon.ai-roster`); `accounts.json` and `throttle.json` are non-secret.
 - The app talks only to the provider hosts named in the README over HTTPS.
 - The claude.ai `sessionKey` captured by the in-app browser login also persists
-  in the app's WebView data store (`~/Library/HTTPStorages/com.joeysimhon.aiusage.binarycookies`),
+  in the app's WebView data store (`~/Library/HTTPStorages/com.joeysimhon.ai-roster.binarycookies`),
   which is readable by processes running as the same user — same exposure as
   browser cookies.
 - Ad-hoc signed builds (`scripts/bundle.sh` default) are not notarized; use a

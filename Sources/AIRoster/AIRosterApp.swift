@@ -1,13 +1,14 @@
 import AppKit
 import SwiftUI
-import AIUsageCore
+import AIRosterCore
 
 @main
 @MainActor
-struct AIUsageApp: App {
+struct AIRosterApp: App {
     @State private var service: UsageService
 
     init() {
+        Self.migrateLegacyDefaults()
         NSApplication.shared.setActivationPolicy(.accessory)
         if let directory = ScreenDump.requestedDirectory() {
             let preview = Preview.service()
@@ -31,6 +32,19 @@ struct AIUsageApp: App {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(300), tolerance: .seconds(60))
                 await service.refreshAll()
+            }
+        }
+    }
+
+    /// The bundle id changed from com.joeysimhon.aiusage; carry the
+    /// preferences (and the didAutoImport flag, so we don't import twice)
+    /// over from the old defaults domain once.
+    private static func migrateLegacyDefaults() {
+        let defaults = UserDefaults.standard
+        guard let legacy = UserDefaults(suiteName: "com.joeysimhon.aiusage") else { return }
+        for key in ["didAutoImport", "sortMode"] where defaults.object(forKey: key) == nil {
+            if let value = legacy.object(forKey: key) {
+                defaults.set(value, forKey: key)
             }
         }
     }

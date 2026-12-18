@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AIUsageCore
+@testable import AIRosterCore
 
 private let capacityJSON = """
 {"data":{

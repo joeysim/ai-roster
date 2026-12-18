@@ -19,12 +19,12 @@ protocol KeychainItemStore: Sendable {
 }
 
 struct SecurityKeychainItemStore: KeychainItemStore {
-    static let service = "com.joeysimhon.aiusage"
+    let service: String
 
     private func query(_ account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.service,
+            kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
     }
@@ -73,20 +73,48 @@ struct SecurityKeychainItemStore: KeychainItemStore {
 /// without an entry never hides a not-yet-migrated legacy item.
 public struct KeychainCredentialStore: CredentialStore {
     static let vaultAccount = "vault"
+    static let service = "com.joeysimhon.ai-roster"
+    /// Pre-rename service kept only for one-time migration into `service`.
+    static let legacyService = "com.joeysimhon.aiusage"
     let items: any KeychainItemStore
+    let legacy: (any KeychainItemStore)?
 
     public init() {
-        self.items = SecurityKeychainItemStore()
+        self.items = SecurityKeychainItemStore(service: Self.service)
+        self.legacy = SecurityKeychainItemStore(service: Self.legacyService)
     }
 
-    init(items: any KeychainItemStore) {
+    init(items: any KeychainItemStore, legacy: (any KeychainItemStore)? = nil) {
         self.items = items
+        self.legacy = legacy
     }
 
     public func load(_ id: UUID) throws -> Credential? {
         let vault = try vaultContents()
         if let credential = vault[id.uuidString] {
             return credential
+        }
+        // One-time migration from the previous Keychain service: its vault
+        // first, then a pre-vault per-account item. The legacy item is deleted
+        // once its contents are copied.
+        if let legacy {
+            if let data = try? legacy.load(account: Self.vaultAccount),
+               let legacyVault = try? JSONDecoder().decode([String: Credential].self, from: data),
+               !legacyVault.isEmpty {
+                var merged = vault
+                for (key, value) in legacyVault where merged[key] == nil { merged[key] = value }
+                try saveVault(merged)
+                try? legacy.delete(account: Self.vaultAccount)
+                if let credential = merged[id.uuidString] { return credential }
+            }
+            if let data = try? legacy.load(account: id.uuidString),
+               let credential = try? JSONDecoder().decode(Credential.self, from: data) {
+                var merged = vault
+                merged[id.uuidString] = credential
+                try saveVault(merged)
+                try? legacy.delete(account: id.uuidString)
+                return credential
+            }
         }
         guard let legacyData = try items.load(account: id.uuidString),
               let credential = try? JSONDecoder().decode(Credential.self, from: legacyData)

@@ -4,7 +4,7 @@ Thanks for taking a look! Issues and pull requests are welcome.
 
 ## Ground rules
 
-- Core behavior gets a failing test first in `Tests/AIUsageCoreTests`
+- Core behavior gets a failing test first in `Tests/AIRosterCoreTests`
   (Swift Testing). `swift test` must pass.
 - No third-party dependencies — system frameworks only.
 - No logging, telemetry, or analytics. Secrets (tokens/keys) stay in the
@@ -24,13 +24,13 @@ bash scripts/bundle.sh
 ```
 
 If you changed something visual, run
-`swift run AIUsage --render-screens /tmp/shots` and attach the PNGs.
+`swift run AIRoster --render-screens /tmp/shots` and attach the PNGs.
 
 ## Adding a provider
 
-Add a `UsageProvider` in `Sources/AIUsageCore/Providers.swift`, parsing in
+Add a `UsageProvider` in `Sources/AIRosterCore/Providers.swift`, parsing in
 `Parsing.swift`, models in `Models.swift`, tests with stubbed HTTP in
-`Tests/AIUsageCoreTests`, and wire it into `AIUsageApp` and the UI
+`Tests/AIRosterCoreTests`, and wire it into `AIRosterApp` and the UI
 (`ProviderStyle` for the favicon, `Provider` enum). Keep the provider's
 credential parse in `CredentialParser` and validate accounts with one live call
 before saving.

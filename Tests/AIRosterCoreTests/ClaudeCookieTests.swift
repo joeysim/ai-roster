@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AIUsageCore
+@testable import AIRosterCore
 
 private let claudeCookieUsageJSON = """
 {"five_hour":{"utilization":37.0,"resets_at":"2026-12-17T23:00:00+00:00"},

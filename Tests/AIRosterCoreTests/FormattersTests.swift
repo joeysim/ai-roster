@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AIUsageCore
+@testable import AIRosterCore
 
 @Test func percentFormats() {
     #expect(Format.percent(62.4) == "62%")

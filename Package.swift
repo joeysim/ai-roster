@@ -2,19 +2,19 @@
 import PackageDescription
 
 let package = Package(
-    name: "AIUsage",
+    name: "AIRoster",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "AIUsage", targets: ["AIUsage"]),
-        .library(name: "AIUsageCore", targets: ["AIUsageCore"]),
+        .executable(name: "AIRoster", targets: ["AIRoster"]),
+        .library(name: "AIRosterCore", targets: ["AIRosterCore"]),
     ],
     targets: [
-        .target(name: "AIUsageCore"),
+        .target(name: "AIRosterCore"),
         .executableTarget(
-            name: "AIUsage",
-            dependencies: ["AIUsageCore"],
+            name: "AIRoster",
+            dependencies: ["AIRosterCore"],
             resources: [.copy("Assets")]
         ),
-        .testTarget(name: "AIUsageCoreTests", dependencies: ["AIUsageCore"]),
+        .testTarget(name: "AIRosterCoreTests", dependencies: ["AIRosterCore"]),
     ]
 )

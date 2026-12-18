@@ -32,7 +32,7 @@ enum CodexLogin {
             throw CodexLoginError.cliNotFound
         }
         let codexHome = fileManager.temporaryDirectory
-            .appendingPathComponent("aiusage-codex-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("airoster-codex-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(
             at: codexHome, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700]
