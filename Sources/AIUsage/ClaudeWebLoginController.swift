@@ -8,8 +8,9 @@ import WebKit
 /// another account can sign in. The window is created once, hidden with
 /// `orderOut` (never closed/deallocated from a callback) and reused.
 @MainActor
-final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDelegate {
+final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     static let shared = ClaudeWebLoginController()
+    static let safariUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
     private var window: NSWindow?
     private var webView: WKWebView?
     private var statusLabel: NSTextField?
@@ -17,6 +18,54 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
     private var onConnected: ((String, String?, String?) -> Void)?
     private var detected: (sessionKey: String, orgID: String?, email: String?)?
     private var checkID = 0
+    private var popups: [(window: NSWindow, webView: WKWebView)] = []
+
+    private func makeWebView(configuration: WKWebViewConfiguration, frame: NSRect = .zero) -> WKWebView {
+        let webView = WKWebView(frame: frame, configuration: configuration)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        // Google refuses sign-in from embedded webviews unless the UA looks
+        // like desktop Safari.
+        webView.customUserAgent = Self.safariUserAgent
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        return webView
+    }
+
+    /// Google sign-in opens a popup; without this WKWebView silently drops it.
+    /// The popup gets its own window sharing the default data store (cookies).
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        let popupWebView = makeWebView(configuration: configuration, frame: NSRect(x: 0, y: 0, width: 480, height: 680))
+        popupWebView.translatesAutoresizingMaskIntoConstraints = true
+        popupWebView.autoresizingMask = [.width, .height]
+        let popupWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 680),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        popupWindow.isReleasedWhenClosed = false
+        popupWindow.title = "Sign in"
+        popupWindow.contentView = popupWebView
+        popupWindow.center()
+        popups.append((popupWindow, popupWebView))
+        popupWindow.makeKeyAndOrderFront(nil)
+        return popupWebView
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        guard let index = popups.firstIndex(where: { $0.webView === webView }) else { return }
+        let popup = popups.remove(at: index)
+        popup.window.orderOut(nil)
+        // Release after the hide transition — never deallocate mid-animation.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            popup.window.close()
+        }
+    }
 
     func connect(onConnected: @escaping (String, String?, String?) -> Void) {
         self.onConnected = onConnected
@@ -34,9 +83,7 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
         }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = self
-        webView.translatesAutoresizingMaskIntoConstraints = false
+        let webView = makeWebView(configuration: configuration)
 
         let label = NSTextField(labelWithString: "Sign in to claude.ai")
         label.font = .systemFont(ofSize: 12, weight: .medium)
@@ -152,7 +199,7 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
         request.setValue("sessionKey=\(sessionKey)", forHTTPHeaderField: "Cookie")
         request.setValue("https://claude.ai", forHTTPHeaderField: "Origin")
         request.setValue("https://claude.ai", forHTTPHeaderField: "Referer")
-        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue(Self.safariUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("*/*", forHTTPHeaderField: "Accept")
         Task { @MainActor in
             var email: String?
