@@ -16,7 +16,7 @@ struct PopoverView: View {
             }
         }
         .frame(width: 340)
-        .task { await service.refreshIfStale() }
+        .task { await service.refreshAll() }
     }
 
     private var content: some View {
@@ -47,7 +47,7 @@ struct PopoverView: View {
             .controlSize(.small)
             .frame(width: 116)
             IconButton(systemName: "arrow.clockwise", help: "Refresh") {
-                Task { await service.refreshAll() }
+                Task { await service.refreshAll(force: true) }
             }
             IconButton(systemName: "plus", help: "Add account") { showingAdd = true }
             IconButton(systemName: "gearshape", help: "Settings") {

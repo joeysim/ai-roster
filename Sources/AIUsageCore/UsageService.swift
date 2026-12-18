@@ -27,61 +27,62 @@ public final class UsageService {
     private let credentials: any CredentialStore
     private let http: any HTTPClient
     private let providers: [Provider: any UsageProvider]
+    private let throttle: any ThrottleStore
     private let now: @Sendable () -> Date
     private var refreshTask: Task<Void, Never>?
-    private var lastAttempt: [UUID: Date] = [:]
-    private var backoffUntil: [UUID: Date] = [:]
-    private static let staleAfter: TimeInterval = 120
-    private static let rateLimitBackoff: TimeInterval = 300
+    private var lastAttempt: [String: Date]
+    private var backoffUntil: [String: Date]
+    private static let minGap: TimeInterval = 240
+    private static let rateLimitBackoff: TimeInterval = 600
+    private static let maxBackoff: TimeInterval = 3600
 
     public init(
         store: AccountStore,
         credentials: any CredentialStore,
         http: any HTTPClient,
         providers: [any UsageProvider],
+        throttle: any ThrottleStore = NoopThrottleStore(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.store = store
         self.credentials = credentials
         self.http = http
         self.providers = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider, $0) })
+        self.throttle = throttle
         self.now = now
+        let persisted = throttle.load()
+        self.lastAttempt = persisted.lastAttempt
+        self.backoffUntil = persisted.backoffUntil
         self.accounts = store.accounts
         self.readings = Dictionary(
             uniqueKeysWithValues: store.accounts.map { ($0.id, AccountReading()) }
         )
     }
 
-    public func refreshAll() async {
-        await runRefresh(Array(accounts))
+    /// Refresh all accounts. Automatic callers (launch, timer, popover open)
+    /// use the persisted min-gap (4 min) and 429 backoff; `force` (manual
+    /// Refresh) bypasses the min-gap but never the backoff.
+    public func refreshAll(force: Bool = false) async {
+        await runRefresh(Array(accounts), force: force)
     }
 
-    /// Refresh only accounts whose last attempt is older than two minutes
-    /// (popover/settings open). Avoids hammering providers on repeated opens.
-    public func refreshIfStale() async {
-        let current = now()
-        let due = accounts.filter { account in
-            if let until = backoffUntil[account.id], until > current { return false }
-            guard let last = lastAttempt[account.id] else { return true }
-            return current.timeIntervalSince(last) >= Self.staleAfter
-        }
-        guard !due.isEmpty else { return }
-        await runRefresh(due)
-    }
-
-    private func runRefresh(_ target: [Account]) async {
+    private func runRefresh(_ target: [Account], force: Bool) async {
         if let refreshTask {
             await refreshTask.value
             return
         }
         let task = Task { @MainActor in
             for account in target {
-                await refresh(account)
+                await refresh(account, force: force)
             }
             refreshTask = nil
         }
         refreshTask = task
         await task.value
+    }
+
+    private func persistThrottle() {
+        throttle.save(ThrottleState(lastAttempt: lastAttempt, backoffUntil: backoffUntil))
     }
 
     public func addAccount(provider: Provider, pasted: String, label: String?) async throws {
@@ -130,8 +131,9 @@ public final class UsageService {
         let remaining = accounts.filter { $0.id != id }
         accounts = remaining
         readings.removeValue(forKey: id)
-        lastAttempt.removeValue(forKey: id)
-        backoffUntil.removeValue(forKey: id)
+        lastAttempt.removeValue(forKey: id.uuidString)
+        backoffUntil.removeValue(forKey: id.uuidString)
+        persistThrottle()
         try? store.save(remaining)
     }
 
@@ -197,12 +199,17 @@ public final class UsageService {
         .joined(separator: " · ")
     }
 
-    private func refresh(_ account: Account) async {
-        let startedAt = now()
-        if let until = backoffUntil[account.id], until > startedAt {
+    private func refresh(_ account: Account, force: Bool) async {
+        let current = now()
+        let key = account.id.uuidString
+        if let until = backoffUntil[key], until > current {
             return
         }
-        lastAttempt[account.id] = startedAt
+        if !force, let last = lastAttempt[key], current.timeIntervalSince(last) < Self.minGap {
+            return
+        }
+        lastAttempt[key] = current
+        persistThrottle()
         let provider = providers[account.provider]
         do {
             guard let provider else { throw ProviderError.decoding("provider") }
@@ -213,7 +220,8 @@ public final class UsageService {
                 account: account, credential: credential, http: http, now: now()
             )
             guard accounts.contains(where: { $0.id == account.id }) else { return }
-            backoffUntil[account.id] = nil
+            backoffUntil[key] = nil
+            persistThrottle()
             if let rotated = result.credential {
                 try credentials.save(rotated, account.id)
             }
@@ -228,7 +236,11 @@ public final class UsageService {
         } catch {
             guard accounts.contains(where: { $0.id == account.id }) else { return }
             if let providerError = error as? ProviderError, providerError == .rateLimited {
-                backoffUntil[account.id] = now().addingTimeInterval(Self.rateLimitBackoff)
+                // Escalate on repeated 429s: 10 -> 20 -> 40 -> 60 min cap.
+                let previous = backoffUntil[key].map { max(0, $0.timeIntervalSince(current)) } ?? 0
+                let next = min(Self.maxBackoff, max(Self.rateLimitBackoff, previous * 2))
+                backoffUntil[key] = current.addingTimeInterval(next)
+                persistThrottle()
             }
             let previous = readings[account.id]
             let missing = previous?.reading == nil

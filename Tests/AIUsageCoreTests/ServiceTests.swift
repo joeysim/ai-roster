@@ -69,6 +69,13 @@ final class MutableClock: @unchecked Sendable {
     func advance(by seconds: TimeInterval) { lock.withLock { current = current.addingTimeInterval(seconds) } }
 }
 
+final class InMemoryThrottleStore: ThrottleStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var state = ThrottleState()
+    func load() -> ThrottleState { lock.withLock { state } }
+    func save(_ state: ThrottleState) { lock.withLock { self.state = state } }
+}
+
 @MainActor
 struct ServiceTests {
     let clock = MutableClock()
@@ -232,6 +239,7 @@ struct ServiceTests {
             reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)])
         ))
         await service.refreshAll()
+        clock.advance(by: 300)
         claude.outcome = .failure(.needsAuth)
         await service.refreshAll()
         #expect(service.readings[account.id]?.state == .needsAuth)
@@ -244,6 +252,7 @@ struct ServiceTests {
             reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)])
         ))
         await service.refreshAll()
+        clock.advance(by: 300)
         claude.outcome = .failure(.http(500))
         await service.refreshAll()
         #expect(service.readings[account.id]?.state == .stale)
@@ -267,6 +276,7 @@ struct ServiceTests {
             reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 33)])
         ))
         await service.refreshAll()
+        clock.advance(by: 300)
         claude.outcome = .failure(.rateLimited)
         await service.refreshAll()
         #expect(service.readings[account.id]?.state == .stale)
@@ -274,7 +284,7 @@ struct ServiceTests {
         #expect(claude.calls.count == 2)
         await service.refreshAll()
         #expect(claude.calls.count == 2)
-        clock.advance(by: 301)
+        clock.advance(by: 601)
         claude.outcome = .success(ProviderResult(
             reading: ProviderReading(windows: [UsageWindow(name: "5-hour", usedPercent: 40)])
         ))
@@ -291,30 +301,65 @@ struct ServiceTests {
         #expect(service.readings[account.id]?.state == .error("Rate limited — try again shortly"))
     }
 
-    @Test func refreshIfStaleSkipsWithinTwoMinutes() async throws {
+    @Test func refreshAllSkipsWithinMinGap() async throws {
         _ = try importOne(of: .claude, label: "Claude")
-        await service.refreshIfStale()
-        #expect(claude.calls.count == 1)
-        await service.refreshIfStale()
+        await service.refreshAll()
         #expect(claude.calls.count == 1)
         await service.refreshAll()
+        #expect(claude.calls.count == 1)
+        clock.advance(by: 241)
+        await service.refreshAll()
         #expect(claude.calls.count == 2)
-        clock.advance(by: 121)
-        await service.refreshIfStale()
-        #expect(claude.calls.count == 3)
     }
 
-    @Test func refreshIfStaleRespectsRateLimitBackoff() async throws {
+    @Test func forcedRefreshBypassesMinGap() async throws {
         _ = try importOne(of: .claude, label: "Claude")
-        claude.outcome = .failure(.rateLimited)
-        await service.refreshIfStale()
+        await service.refreshAll()
         #expect(claude.calls.count == 1)
-        clock.advance(by: 130)
-        await service.refreshIfStale()
-        #expect(claude.calls.count == 1)
-        clock.advance(by: 180)
-        await service.refreshIfStale()
+        await service.refreshAll(force: true)
         #expect(claude.calls.count == 2)
+    }
+
+    @Test func throttleStatePersistsAcrossServiceInstances() async throws {
+        _ = try importOne(of: .claude, label: "Claude")
+        let throttle = InMemoryThrottleStore()
+        let serviceA = UsageService(
+            store: store, credentials: credentials, http: http,
+            providers: [claude, chatgpt, lunaroute], throttle: throttle, now: { [clock] in clock.now }
+        )
+        try serviceA.addImported([])
+        await serviceA.refreshAll()
+        #expect(claude.calls.count == 1)
+        let claudeAccounts = serviceA.accounts
+        let serviceB = UsageService(
+            store: store, credentials: credentials, http: http,
+            providers: [claude, chatgpt, lunaroute], throttle: throttle, now: { [clock] in clock.now }
+        )
+        _ = claudeAccounts
+        await serviceB.refreshAll()
+        #expect(claude.calls.count == 1)
+        clock.advance(by: 241)
+        await serviceB.refreshAll()
+        #expect(claude.calls.count == 2)
+    }
+
+    @Test func rateLimitBackoffPersistsAcrossServiceInstances() async throws {
+        _ = try importOne(of: .claude, label: "Claude")
+        let throttle = InMemoryThrottleStore()
+        let serviceA = UsageService(
+            store: store, credentials: credentials, http: http,
+            providers: [claude, chatgpt, lunaroute], throttle: throttle, now: { [clock] in clock.now }
+        )
+        claude.outcome = .failure(.rateLimited)
+        await serviceA.refreshAll()
+        #expect(claude.calls.count == 1)
+        clock.advance(by: 300)
+        let serviceB = UsageService(
+            store: store, credentials: credentials, http: http,
+            providers: [claude, chatgpt, lunaroute], throttle: throttle, now: { [clock] in clock.now }
+        )
+        await serviceB.refreshAll(force: true)
+        #expect(claude.calls.count == 1)
     }
 
     // MARK: removeAccount

@@ -22,7 +22,8 @@ struct AIUsageApp: App {
             store: AccountStore(),
             credentials: KeychainCredentialStore(),
             http: URLSessionClient(),
-            providers: [ClaudeProvider(), ChatGPTProvider(), LunaRouteProvider()]
+            providers: [ClaudeProvider(), ChatGPTProvider(), LunaRouteProvider()],
+            throttle: FileThrottleStore()
         )
         _service = State(initialValue: service)
         Task { @MainActor in

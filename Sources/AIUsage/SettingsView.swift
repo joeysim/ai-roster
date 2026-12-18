@@ -19,7 +19,7 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 480, minHeight: 340)
-        .task { await service.refreshIfStale() }
+        .task { await service.refreshAll() }
         .alert("Rename Account", isPresented: renamePresented) {
             TextField("Label", text: $renameDraft)
             Button("Save") {
