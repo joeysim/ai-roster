@@ -201,7 +201,8 @@ extension UpdateController {
         }
         let semaphore = DispatchSemaphore(value: 0)
         let box = Box()
-        let task = URLSession.shared.downloadTask(with: url) { temp, response, error in
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 120)
+        let task = URLSession.shared.downloadTask(with: request) { temp, response, error in
             defer { semaphore.signal() }
             if let error {
                 box.error = error

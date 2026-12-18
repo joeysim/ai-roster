@@ -76,7 +76,9 @@ public struct UpdateChecker: Sendable {
 
     public func latestRelease() async throws -> ReleaseInfo {
         let url = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
-        var request = URLRequest(url: url)
+        // GitHub answers with `cache-control: public, max-age=60`; a cached
+        // "latest" would hide a release published moments ago.
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("AI Roster", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await http.send(request)
