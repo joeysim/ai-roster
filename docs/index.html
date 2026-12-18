@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Roster — Every AI account, one lineup</title>
-<meta name="description" content="A tiny macOS menu bar app that shows usage across every Claude account, ChatGPT account and LunaRoute in one glance.">
+<title>AI Roster — Claude, ChatGPT, and LunaRoute usage in the macOS menu bar</title>
+<meta name="description" content="AI Roster tracks usage across Claude and ChatGPT accounts and LunaRoute from one macOS menu bar popover. Worst-first sorting, automatic plan badges, and Keychain-only credentials.">
 <style>
   :root {
     --text: #fff;
@@ -99,12 +99,12 @@
   <section class="hero">
     <img class="icon" src="assets/app-icon.png" alt="AI Roster icon">
     <h1>AI Roster</h1>
-    <p class="tag"><b>Every AI account, one lineup.</b> A tiny macOS menu bar app for all your AI usage limits — every Claude account, every ChatGPT account, and LunaRoute — at a glance.</p>
+    <p class="tag">A macOS menu bar app for Claude, ChatGPT, and LunaRoute usage, with every account in one list.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/joeysim/ai-roster/releases/latest">↓ Download for macOS</a>
       <a class="btn" href="https://github.com/joeysim/ai-roster">View on GitHub</a>
     </div>
-    <div class="meta">Free &amp; open source · MIT · macOS 14+ · Swift &amp; SwiftUI, zero dependencies</div>
+    <div class="meta">Free and open source · MIT · macOS 14+ · Swift and SwiftUI · No third-party dependencies</div>
   </section>
 
   <section class="shots">
@@ -113,19 +113,20 @@
   </section>
 
   <h2>What it does</h2>
-  <p class="sub">Open the popover, know exactly where you stand. Close it, get back to work.</p>
+  <p class="sub">One popover with per-account usage, reset countdowns, and plan badges.</p>
   <div class="grid">
-    <div class="card"><h3>Worst first</h3><p>Accounts sorted by how close they are to a limit, with a Worst / Grouped toggle when you want provider sections.</p></div>
-    <div class="card"><h3>Multi-account</h3><p>Two Claude accounts, two ChatGPT accounts, LunaRoute — all in one list, each with its own bar color and reset countdown.</p></div>
-    <div class="card"><h3>LunaRoute lanes</h3><p>Live used lanes (3 / 10), overflow and 7-day peak/queued from the capacity endpoint, plus 7-day tokens by model.</p></div>
-    <div class="card"><h3>Automatic plans</h3><p>Account type is detected from provider responses — Ultra, Pro Lite, Teams — never typed in.</p></div>
-    <div class="card"><h3>Liquid Glass UI</h3><p>Translucent panel, glass capsule toggles, glowing bars, hover highlights, animated numbers and a hover tooltip on refresh.</p></div>
-    <div class="card"><h3>Settings that matter</h3><p>Rename, drag-reorder, connect accounts in-app. Launch at login, menu-bar provider toggles, refresh cadence, and 70% / 90% notifications.</p></div>
-    <div class="card"><h3>Polite polling</h3><p>Five-minute timer with a persisted per-account minimum gap and 429 backoff that escalates 10 → 60 minutes across launches.</p></div>
-    <div class="card"><h3>Private by design</h3><p>Credentials only in the login Keychain. No logging, no telemetry, no analytics, no third-party dependencies.</p></div>
+    <div class="card"><h3>Worst first</h3><p>Accounts rank by proximity to their limit. Switch to Grouped for provider sections.</p></div>
+    <div class="card"><h3>Multi-account</h3><p>Claude, ChatGPT, and LunaRoute accounts share one list, each with a usage bar and reset countdown.</p></div>
+    <div class="card"><h3>LunaRoute lanes</h3><p>Used lanes, overflow, and 7-day peak and queued counts come from the capacity API, plus 7-day tokens by model.</p></div>
+    <div class="card"><h3>Automatic plans</h3><p>Plan badges such as Ultra, Pro Lite, and Teams are read from provider responses, never entered by hand.</p></div>
+    <div class="card"><h3>Liquid Glass UI</h3><p>A translucent panel with glass toggles, usage bars, animated numbers, and a refresh tooltip.</p></div>
+    <div class="card"><h3>Settings tabs</h3><p>Launch at login, menu-bar providers, refresh cadence, and 70% / 90% notifications. Rename, reorder, remove, and connect accounts.</p></div>
+    <div class="card"><h3>Polite polling</h3><p>A five-minute timer, a four-minute per-account minimum gap, and 429 backoff from 10 to 60 minutes, saved across launches.</p></div>
+    <div class="card"><h3>Keychain only</h3><p>Credentials stay in the login Keychain. No logging, telemetry, analytics, or third-party dependencies.</p></div>
   </div>
 
   <h2>Providers</h2>
+  <p class="sub">Claude and ChatGPT connect through a browser flow; LunaRoute uses an <code>lr_</code> key.</p>
   <div class="pillrow">
     <span class="pill">Claude — OAuth or in-app browser session</span>
     <span class="pill">ChatGPT — Codex login</span>
@@ -133,18 +134,18 @@
   </div>
 
   <h2>Get started</h2>
-  <p class="sub">Grab the latest release, or build it yourself in under a minute.</p>
+  <p class="sub">Download the latest release, or build it from source with one script.</p>
   <div class="steps">
-    <div class="step"><b>1 · Download</b><span>Get the zip from <a href="https://github.com/joeysim/ai-roster/releases/latest" style="color:var(--text-2)">Releases</a>, unzip, and move <code>AI Roster.app</code> to Applications.</span></div>
-    <div class="step"><b>2 · Or build</b><span><code>git clone https://github.com/joeysim/ai-roster &amp;&amp; cd ai-roster &amp;&amp; bash scripts/bundle.sh</code></span></div>
-    <div class="step"><b>3 · Add accounts</b><span>Existing local logins are imported on first launch; connect more Claude or ChatGPT accounts in Settings.</span></div>
+    <div class="step"><b>1 · Download</b><span>Get the zip from <a href="https://github.com/joeysim/ai-roster/releases/latest" style="color:var(--text-2)">Releases</a>, unzip it, and move <code>AI Roster.app</code> to Applications.</span></div>
+    <div class="step"><b>2 · Build from source</b><span><code>git clone https://github.com/joeysim/ai-roster &amp;&amp; cd ai-roster &amp;&amp; bash scripts/bundle.sh</code></span></div>
+    <div class="step"><b>3 · Add accounts</b><span>Existing local logins import on first launch. Add more Claude or ChatGPT accounts from Settings.</span></div>
   </div>
 
   <footer>
     <a href="https://github.com/joeysim/ai-roster">GitHub</a>
     <a href="https://github.com/joeysim/ai-roster/releases/latest">Releases</a>
     <a href="https://github.com/joeysim/ai-roster/blob/main/LICENSE">MIT License</a>
-    <span>Unofficial · not affiliated with Anthropic, OpenAI, or LunaRoute</span>
+    <span>Unofficial project. Not affiliated with or endorsed by Anthropic, OpenAI, or LunaRoute.</span>
   </footer>
 </div>
 </body>
