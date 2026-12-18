@@ -14,9 +14,9 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
     static let shared = ClaudeWebLoginController()
     private var window: NSWindow?
     private var webView: WKWebView?
-    private var onConnected: ((String) -> Void)?
+    private var onConnected: ((String, String?) -> Void)?
 
-    func connect(onConnected: @escaping (String) -> Void) {
+    func connect(onConnected: @escaping (String, String?) -> Void) {
         self.onConnected = onConnected
         let window = ensureWindow()
         window.makeKeyAndOrderFront(nil)
@@ -65,12 +65,15 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
                 cookie.name == "sessionKey" && cookie.domain.contains("claude.ai") && !cookie.value.isEmpty
             }
             guard let session else { return }
+            let org = cookies.first { cookie in
+                cookie.name == "lastActiveOrg" && cookie.domain.contains("claude.ai") && !cookie.value.isEmpty
+            }?.value
             DispatchQueue.main.async {
                 guard let self, self.onConnected != nil else { return }
                 let callback = self.onConnected
                 self.onConnected = nil
                 self.window?.orderOut(nil)
-                callback?(session.value)
+                callback?(session.value, org)
             }
         }
     }

@@ -66,6 +66,22 @@ private let claudeBootstrapJSON = #"{"account":{"lastActiveOrgId":"org-9"}}"#
     #expect(result.reading.windows.count == 2)
 }
 
+@Test func claudeCookieFetchResolvesOrgFromMemberships() async throws {
+    let bootstrap = #"{"account":{"memberships":[{"organization":{"uuid":"org-7"}}]}}"#
+    let http = StubHTTP { req in
+        let url = req.url?.absoluteString ?? ""
+        if url == "https://claude.ai/api/bootstrap" { return (200, bootstrap) }
+        if url == "https://claude.ai/api/organizations/org-7/usage" { return (200, claudeCookieUsageJSON) }
+        return (404, "{}")
+    }
+    let result = try await ClaudeProvider().fetchUsage(
+        account: Account(provider: .claude, label: "Claude"),
+        credential: Credential(sessionKey: "sk-ant-sid01-abc"), http: http, now: Date()
+    )
+    #expect(result.credential?.orgID == "org-7")
+    #expect(result.reading.windows.count == 2)
+}
+
 @Test func claudeCookie403NeedsAuth() async {
     let http = StubHTTP { _ in (403, #"{"error":"invalid session"}"#) }
     let cred = Credential(sessionKey: "sk-ant-sid01-expired", orgID: "org-1")

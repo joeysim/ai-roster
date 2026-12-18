@@ -98,10 +98,17 @@ public struct ClaudeProvider: UsageProvider {
             let (data, response) = try await http.send(webRequest(Self.bootstrapURL))
             try checkStatus(response)
             guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let account = root["account"] as? [String: Any],
-                  let resolved = account["lastActiveOrgId"] as? String,
-                  !resolved.isEmpty
+                  let account = root["account"] as? [String: Any]
             else { throw ProviderError.decoding("claude bootstrap") }
+            // The bootstrap shape moved over time: `lastActiveOrgId` was
+            // dropped in favor of `memberships[].organization.uuid`.
+            let direct = account["lastActiveOrgId"] as? String
+            let membershipOrg = (account["memberships"] as? [[String: Any]])?
+                .compactMap { ($0["organization"] as? [String: Any])?["uuid"] as? String }
+                .first
+            guard let resolved = direct ?? membershipOrg, !resolved.isEmpty else {
+                throw ProviderError.decoding("claude org id")
+            }
             orgID = resolved
         }
         guard let orgID, !orgID.isEmpty else { throw ProviderError.decoding("claude org id") }
