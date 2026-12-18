@@ -5,6 +5,10 @@ import WebKit
 /// and hands the captured `sessionKey` cookie back. Cookies persist in the
 /// app's default WKWebsiteDataStore, so a later reconnect rarely needs a
 /// fresh login.
+///
+/// The window is created once, hidden with `orderOut` (never closed or
+/// deallocated from a callback) and reused: closing a visible NSWindow from
+/// inside a WebKit callback crashed in `_NSWindowTransformAnimation dealloc`.
 @MainActor
 final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDelegate {
     static let shared = ClaudeWebLoginController()
@@ -14,6 +18,16 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
 
     func connect(onConnected: @escaping (String) -> Void) {
         self.onConnected = onConnected
+        let window = ensureWindow()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        webView?.load(URLRequest(url: URL(string: "https://claude.ai/login")!))
+    }
+
+    private func ensureWindow() -> NSWindow {
+        if let window, webView != nil {
+            return window
+        }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         let webView = WKWebView(
@@ -27,15 +41,14 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
             backing: .buffered,
             defer: false
         )
+        window.isReleasedWhenClosed = false
         window.title = "Connect Claude — sign in to claude.ai"
         window.contentView = webView
         window.center()
         window.delegate = self
         self.window = window
         self.webView = webView
-        webView.load(URLRequest(url: URL(string: "https://claude.ai/login")!))
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        return window
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -44,8 +57,6 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
 
     func windowWillClose(_ notification: Notification) {
         onConnected = nil
-        window = nil
-        webView = nil
     }
 
     private func checkForSessionCookie() {
@@ -58,10 +69,7 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
                 guard let self, self.onConnected != nil else { return }
                 let callback = self.onConnected
                 self.onConnected = nil
-                self.window?.delegate = nil
-                self.window?.close()
-                self.window = nil
-                self.webView = nil
+                self.window?.orderOut(nil)
                 callback?(session.value)
             }
         }
