@@ -19,6 +19,16 @@ struct AddAccountView: View {
                 Text("ChatGPT").tag(Provider.chatgpt)
                 Text("LunaRoute").tag(Provider.lunaroute)
             }
+            if provider == .claude {
+                Button {
+                    connectWithBrowser()
+                } label: {
+                    Label("Connect with browser…", systemImage: "globe")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(busy)
+            }
             Text(hint)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -48,11 +58,30 @@ struct AddAccountView: View {
     private var hint: String {
         switch provider {
         case .claude:
-            "Paste the Claude Code credential JSON.\nThis Mac: security find-generic-password -s \"Claude Code-credentials\" -w\nOther account: CLAUDE_CONFIG_DIR=~/.claude-work claude auth login, then paste ~/.claude-work/.credentials.json"
+            "Recommended: Connect with browser — sign in to claude.ai once and the app saves the session cookie automatically (separate rate limit from Claude Code's OAuth endpoint).\nOr paste a Claude Code credential JSON: security find-generic-password -s \"Claude Code-credentials\" -w"
         case .chatgpt:
             "Paste the contents of ~/.codex/auth.json (or $CODEX_HOME/auth.json from another account)."
         case .lunaroute:
             "Paste your lr_… key (lunaroute.access in ~/.pi/agent/auth.json)."
+        }
+    }
+
+    private func connectWithBrowser() {
+        errorMessage = nil
+        ClaudeWebLoginController.shared.connect { sessionKey in
+            Task { @MainActor in
+                busy = true
+                do {
+                    try await service.connectClaude(
+                        sessionKey: sessionKey, orgID: nil,
+                        label: label.isEmpty ? nil : label
+                    )
+                    onDone()
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+                busy = false
+            }
         }
     }
 

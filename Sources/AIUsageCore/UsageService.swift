@@ -105,6 +105,47 @@ public final class UsageService {
         readings[account.id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
     }
 
+    /// Adds (or refreshes) a Claude account backed by a claude.ai browser
+    /// session cookie captured by the in-app login. Validates with one live
+    /// usage call before saving; an existing account for the same org is
+    /// updated in place.
+    public func connectClaude(sessionKey: String, orgID: String?, label: String?) async throws {
+        let trimmedKey = sessionKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else {
+            throw ProviderError.badCredential("missing sessionKey")
+        }
+        let provider = try Self.requireProvider(.claude, in: providers)
+        let credential = Credential(sessionKey: trimmedKey, orgID: orgID)
+        let probe = Account(provider: .claude, label: "Claude", accountKey: orgID)
+        let result = try await provider.fetchUsage(
+            account: probe, credential: credential, http: http, now: now()
+        )
+        let finalCredential = result.credential ?? credential
+        let resolvedOrg = finalCredential.orgID ?? orgID
+
+        if let index = accounts.firstIndex(where: {
+            $0.provider == .claude && resolvedOrg != nil && $0.accountKey == resolvedOrg
+        }) {
+            let id = accounts[index].id
+            try credentials.save(finalCredential, id)
+            readings[id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
+            return
+        }
+
+        let trimmedLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let account = Account(
+            provider: .claude,
+            label: trimmedLabel.isEmpty ? "Claude" : trimmedLabel,
+            accountKey: resolvedOrg
+        )
+        try credentials.save(finalCredential, account.id)
+        var updated = accounts
+        updated.append(account)
+        try store.save(updated)
+        accounts = updated
+        readings[account.id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
+    }
+
     public func addImported(_ items: [ImportedAccount]) throws {
         guard !items.isEmpty else { return }
         let updated = accounts + items.map(\.account)

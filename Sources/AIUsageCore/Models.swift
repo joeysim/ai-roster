@@ -140,17 +140,25 @@ public struct Credential: Codable, Equatable, Sendable {
     public var refreshToken: String?
     public var expiresAt: Date?
     public var accountID: String?
+    /// claude.ai web session cookie (`sessionKey`), an alternative to OAuth
+    /// for the cookie-based usage endpoint.
+    public var sessionKey: String?
+    public var orgID: String?
 
     public init(
-        accessToken: String,
+        accessToken: String = "",
         refreshToken: String? = nil,
         expiresAt: Date? = nil,
-        accountID: String? = nil
+        accountID: String? = nil,
+        sessionKey: String? = nil,
+        orgID: String? = nil
     ) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken
         self.expiresAt = expiresAt
         self.accountID = accountID
+        self.sessionKey = sessionKey
+        self.orgID = orgID
     }
 }
 

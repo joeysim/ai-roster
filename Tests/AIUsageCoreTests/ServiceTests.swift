@@ -362,6 +362,37 @@ struct ServiceTests {
         #expect(claude.calls.count == 1)
     }
 
+    @Test func connectClaudeSavesCookieAccount() async throws {
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 62)]),
+            credential: Credential(sessionKey: "sk-ant-sid01-abc", orgID: "org-9")
+        ))
+        try await service.connectClaude(sessionKey: "sk-ant-sid01-abc", orgID: nil, label: "Main")
+        let account = try #require(service.accounts.first)
+        #expect(account.provider == .claude)
+        #expect(account.label == "Main")
+        #expect(account.accountKey == "org-9")
+        let stored = try #require(try credentials.load(account.id))
+        #expect(stored.sessionKey == "sk-ant-sid01-abc")
+        #expect(stored.orgID == "org-9")
+        #expect(claude.calls.first?.1.sessionKey == "sk-ant-sid01-abc")
+        #expect(service.readings[account.id]?.state == .ok)
+    }
+
+    @Test func connectClaudeUpdatesExistingAccountForSameOrg() async throws {
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 62)]),
+            credential: Credential(sessionKey: "sk-ant-sid01-new", orgID: "org-1")
+        ))
+        try await service.connectClaude(sessionKey: "sk-ant-sid01-new", orgID: "org-1", label: nil)
+        #expect(service.accounts.count == 1)
+        let account = try #require(service.accounts.first)
+        try await service.connectClaude(sessionKey: "sk-ant-sid01-newer", orgID: "org-1", label: "Ignored")
+        #expect(service.accounts.count == 1)
+        #expect(service.accounts.first?.label == account.label)
+        #expect(try credentials.load(account.id)?.sessionKey == "sk-ant-sid01-new")
+    }
+
     // MARK: removeAccount
 
     @Test func removeAccountDeletesCredentialAndPersists() throws {

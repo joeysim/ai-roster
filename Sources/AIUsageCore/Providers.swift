@@ -31,7 +31,7 @@ private func makeRequest(_ url: URL, method: String = "GET", token: String? = ni
 }
 
 private func checkStatus(_ response: HTTPURLResponse) throws {
-    if response.statusCode == 401 { throw ProviderError.needsAuth }
+    if response.statusCode == 401 || response.statusCode == 403 { throw ProviderError.needsAuth }
     if response.statusCode == 429 { throw ProviderError.rateLimited }
     guard (200..<300).contains(response.statusCode) else {
         throw ProviderError.http(response.statusCode)
@@ -49,13 +49,18 @@ public struct ClaudeProvider: UsageProvider {
     public let provider: Provider = .claude
     static let tokenURL = URL(string: "https://console.anthropic.com/v1/oauth/token")!
     static let usageURL = URL(string: "https://api.anthropic.com/api/oauth/usage")!
+    static let bootstrapURL = URL(string: "https://claude.ai/api/bootstrap")!
     static let clientID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+    static let webUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
     public init() {}
 
     public func fetchUsage(
         account: Account, credential: Credential, http: any HTTPClient, now: Date
     ) async throws -> ProviderResult {
+        if let sessionKey = credential.sessionKey, !sessionKey.isEmpty {
+            return try await fetchCookieUsage(credential: credential, sessionKey: sessionKey, http: http)
+        }
         var cred = credential
         var rotated: Credential?
         if let expiresAt = cred.expiresAt, expiresAt <= now, let refresh = cred.refreshToken {
@@ -68,6 +73,52 @@ public struct ClaudeProvider: UsageProvider {
         let (data, response) = try await http.send(request)
         try checkStatus(response)
         return ProviderResult(reading: try UsageParsing.parseClaude(data), credential: rotated)
+    }
+
+    /// claude.ai web-session path (`sessionKey` cookie): the same data as the
+    /// OAuth usage endpoint but on a separate rate-limit bucket. Resolves the
+    /// org id via `/api/bootstrap` once and returns it as the rotated
+    /// credential so it is persisted.
+    private func fetchCookieUsage(
+        credential: Credential, sessionKey: String, http: any HTTPClient
+    ) async throws -> ProviderResult {
+        func webRequest(_ url: URL, orgID: String? = nil) -> URLRequest {
+            var request = URLRequest(url: url)
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+            request.setValue("https://claude.ai", forHTTPHeaderField: "Origin")
+            request.setValue("https://claude.ai", forHTTPHeaderField: "Referer")
+            request.setValue(Self.webUserAgent, forHTTPHeaderField: "User-Agent")
+            let cookie = orgID.map { "sessionKey=\(sessionKey); lastActiveOrg=\($0)" } ?? "sessionKey=\(sessionKey)"
+            request.setValue(cookie, forHTTPHeaderField: "Cookie")
+            return request
+        }
+
+        var orgID = credential.orgID
+        if orgID == nil || orgID?.isEmpty == true {
+            let (data, response) = try await http.send(webRequest(Self.bootstrapURL))
+            try checkStatus(response)
+            guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let account = root["account"] as? [String: Any],
+                  let resolved = account["lastActiveOrgId"] as? String,
+                  !resolved.isEmpty
+            else { throw ProviderError.decoding("claude bootstrap") }
+            orgID = resolved
+        }
+        guard let orgID, !orgID.isEmpty else { throw ProviderError.decoding("claude org id") }
+
+        let url = URL(string: "https://claude.ai/api/organizations/\(orgID)/usage")!
+        let (data, response) = try await http.send(webRequest(url, orgID: orgID))
+        try checkStatus(response)
+        let reading = try UsageParsing.parseClaude(data)
+        let rotated: Credential? = credential.orgID == orgID ? nil : Credential(
+            accessToken: credential.accessToken,
+            refreshToken: credential.refreshToken,
+            expiresAt: credential.expiresAt,
+            accountID: credential.accountID,
+            sessionKey: sessionKey,
+            orgID: orgID
+        )
+        return ProviderResult(reading: reading, credential: rotated)
     }
 
     static func refresh(
