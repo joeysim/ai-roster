@@ -2,22 +2,26 @@ import AppKit
 import WebKit
 
 /// In-app claude.ai login: opens a WKWebView window, lets the user sign in,
-/// and hands the captured `sessionKey` cookie back. Cookies persist in the
-/// app's default WKWebsiteDataStore, so a later reconnect rarely needs a
-/// fresh login.
-///
-/// The window is created once, hidden with `orderOut` (never closed or
-/// deallocated from a callback) and reused: closing a visible NSWindow from
-/// inside a WebKit callback crashed in `_NSWindowTransformAnimation dealloc`.
+/// confirms *which* account is signed in (email from /api/bootstrap) and
+/// hands the captured `sessionKey` + org + email back when the user clicks
+/// "Use this account". "Use a different account" clears claude.ai cookies so
+/// another account can sign in. The window is created once, hidden with
+/// `orderOut` (never closed/deallocated from a callback) and reused.
 @MainActor
 final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDelegate {
     static let shared = ClaudeWebLoginController()
     private var window: NSWindow?
     private var webView: WKWebView?
-    private var onConnected: ((String, String?) -> Void)?
+    private var statusLabel: NSTextField?
+    private var useButton: NSButton?
+    private var onConnected: ((String, String?, String?) -> Void)?
+    private var detected: (sessionKey: String, orgID: String?, email: String?)?
+    private var checkID = 0
 
-    func connect(onConnected: @escaping (String, String?) -> Void) {
+    func connect(onConnected: @escaping (String, String?, String?) -> Void) {
         self.onConnected = onConnected
+        detected = nil
+        updateStatus(signedInAs: nil)
         let window = ensureWindow()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -30,25 +34,86 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
         }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
-        let webView = WKWebView(
-            frame: NSRect(x: 0, y: 0, width: 420, height: 620),
-            configuration: configuration
-        )
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
+        webView.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = NSTextField(labelWithString: "Sign in to claude.ai")
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let use = NSButton(title: "Use this account", target: self, action: #selector(useClicked))
+        use.bezelStyle = .rounded
+        use.isEnabled = false
+        let switchAccount = NSButton(
+            title: "Use a different account",
+            target: self,
+            action: #selector(switchClicked)
+        )
+        switchAccount.bezelStyle = .rounded
+
+        let bar = NSStackView(views: [label, use, switchAccount])
+        bar.orientation = .horizontal
+        bar.spacing = 8
+        bar.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
+        bar.translatesAutoresizingMaskIntoConstraints = false
+
+        let container = NSView()
+        container.addSubview(bar)
+        container.addSubview(webView)
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: container.topAnchor),
+            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: bar.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 620),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 660),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
         window.isReleasedWhenClosed = false
-        window.title = "Connect Claude — sign in to claude.ai"
-        window.contentView = webView
+        window.title = "Connect Claude"
+        window.contentView = container
         window.center()
         window.delegate = self
         self.window = window
         self.webView = webView
+        self.statusLabel = label
+        self.useButton = use
         return window
+    }
+
+    @objc private func useClicked() {
+        guard let detected, let callback = onConnected else { return }
+        onConnected = nil
+        self.detected = nil
+        window?.orderOut(nil)
+        callback(detected.sessionKey, detected.orgID, detected.email)
+    }
+
+    @objc private func switchClicked() {
+        checkID += 1
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        store.getAllCookies { [weak self] cookies in
+            let claudeCookies = cookies.filter { $0.domain.contains("claude.ai") }
+            let group = DispatchGroup()
+            for cookie in claudeCookies {
+                group.enter()
+                store.delete(cookie) { group.leave() }
+            }
+            group.notify(queue: .main) {
+                guard let self else { return }
+                self.detected = nil
+                self.updateStatus(signedInAs: nil)
+                self.webView?.load(URLRequest(url: URL(string: "https://claude.ai/login")!))
+            }
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -57,24 +122,62 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
 
     func windowWillClose(_ notification: Notification) {
         onConnected = nil
+        detected = nil
     }
 
     private func checkForSessionCookie() {
+        checkID += 1
+        let id = checkID
         WKWebsiteDataStore.default().httpCookieStore.getAllCookies { [weak self] cookies in
-            let session = cookies.first { cookie in
-                cookie.name == "sessionKey" && cookie.domain.contains("claude.ai") && !cookie.value.isEmpty
+            let session = cookies.first {
+                $0.name == "sessionKey" && $0.domain.contains("claude.ai") && !$0.value.isEmpty
             }
-            guard let session else { return }
-            let org = cookies.first { cookie in
-                cookie.name == "lastActiveOrg" && cookie.domain.contains("claude.ai") && !cookie.value.isEmpty
+            let org = cookies.first {
+                $0.name == "lastActiveOrg" && $0.domain.contains("claude.ai") && !$0.value.isEmpty
             }?.value
             DispatchQueue.main.async {
-                guard let self, self.onConnected != nil else { return }
-                let callback = self.onConnected
-                self.onConnected = nil
-                self.window?.orderOut(nil)
-                callback?(session.value, org)
+                guard let self, id == self.checkID else { return }
+                guard let session else {
+                    self.detected = nil
+                    self.updateStatus(signedInAs: nil)
+                    return
+                }
+                self.resolveIdentity(sessionKey: session.value, orgID: org, id: id)
             }
+        }
+    }
+
+    private func resolveIdentity(sessionKey: String, orgID: String?, id: Int) {
+        var request = URLRequest(url: URL(string: "https://claude.ai/api/bootstrap")!)
+        request.setValue("sessionKey=\(sessionKey)", forHTTPHeaderField: "Cookie")
+        request.setValue("https://claude.ai", forHTTPHeaderField: "Origin")
+        request.setValue("https://claude.ai", forHTTPHeaderField: "Referer")
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        Task { @MainActor in
+            var email: String?
+            if let (data, response) = try? await URLSession.shared.data(for: request),
+               (response as? HTTPURLResponse)?.statusCode == 200,
+               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let account = root["account"] as? [String: Any] {
+                email = account["email_address"] as? String
+            }
+            guard id == self.checkID else { return }
+            self.detected = (sessionKey, orgID, email)
+            self.updateStatus(signedInAs: email)
+        }
+    }
+
+    private func updateStatus(signedInAs email: String?) {
+        if let email {
+            statusLabel?.stringValue = "Signed in as \(email)"
+            useButton?.isEnabled = true
+        } else if detected != nil {
+            statusLabel?.stringValue = "Session detected"
+            useButton?.isEnabled = true
+        } else {
+            statusLabel?.stringValue = "Sign in to claude.ai"
+            useButton?.isEnabled = false
         }
     }
 }

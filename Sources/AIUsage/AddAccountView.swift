@@ -68,13 +68,15 @@ struct AddAccountView: View {
 
     private func connectWithBrowser() {
         errorMessage = nil
-        ClaudeWebLoginController.shared.connect { sessionKey, orgID in
+        ClaudeWebLoginController.shared.connect { sessionKey, orgID, email in
             Task { @MainActor in
                 busy = true
                 do {
+                    let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let effectiveLabel = trimmed.isEmpty ? email : trimmed
                     try await service.connectClaude(
                         sessionKey: sessionKey, orgID: orgID,
-                        label: label.isEmpty ? nil : label
+                        label: effectiveLabel
                     )
                     onDone()
                 } catch {
