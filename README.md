@@ -5,10 +5,9 @@
 </p>
 
 <p align="center">
-  <em>Every AI account, one lineup.</em><br>
-  A small macOS menu bar app that shows how much of each AI subscription you've used — every Claude account, every ChatGPT account, and LunaRoute — at a glance.
-
-[Website](https://joeysim.github.io/ai-roster/) · [Releases](https://github.com/joeysim/ai-roster/releases/latest)
+  <strong>Know which account has room and which is close to its limit. See when it resets.</strong><br>
+  A macOS menu bar app for Claude, ChatGPT, and LunaRoute usage, with every account in one list.<br>
+  <a href="https://joeysim.github.io/ai-roster/">Website</a> · <a href="https://github.com/joeysim/ai-roster/releases/latest">Releases</a>
 </p>
 
 <p align="center">
@@ -33,26 +32,28 @@ Click it for the per-account breakdown; the gear opens Settings.
 
 ## Features
 
-- **Worst-first by default** (whatever needs attention is on top) with a
-  **Worst / Grouped** toggle when you prefer provider sections.
-- **Dense, no-scroll popover** — accounts fit without scrolling; the layout
-  handles a handful of accounts comfortably.
-- **Liquid Glass look** — translucent tinted panel (blur + specular sweep),
-  glass capsule toggles with a sliding thumb, glass circle buttons, glowing
-  gradient bars, hover-glass rows, animated numbers and a hover tooltip on
-  refresh.
-- **Settings tabs** — **Accounts** (rename, drag-reorder, remove, add),
-  **General** (launch at login, which providers show in the menu bar, refresh
-  cadence), **Notifications** (70 % / 90 % threshold alerts).
-- **Automatic account type** — plan names (`Ultra`, `Pro Lite`, `Teams`) are
-  detected from provider responses, never typed.
-- **Green / yellow / red** coloring at 70% / 90% (LunaRoute lanes use the
-  same thresholds, plus `saturated`).
-- **Polite polling** — refresh on launch, every 5 minutes, and on open (with a
-  4-minute per-account minimum gap); HTTP 429 backs off 10 → 60 minutes,
-  persisted across launches.
-- **Menu bar area** respects macOS metrics (16 pt template icons, 13 pt system
-  font); template-rendered provider favicons.
+- **Closest limit first** — the account nearest its limit rises to the top.
+  Switch to Grouped for provider sections. Dense popover, no scrolling for a
+  handful of accounts.
+- **Every account** — multiple Claude and ChatGPT accounts and LunaRoute share
+  one list, each with a usage bar, reset countdown, and plan badge.
+- **Early alerts** — notifications at 70% and 90% flag heavy use while there
+  is still time to switch accounts.
+- **Plans detected** — `Ultra`, `Pro Lite`, `Teams` come from provider
+  responses; you never enter a plan by hand.
+- **LunaRoute lanes** — used lanes, overflow, seven-day peaks and queues, plus
+  tokens by model.
+- **Polite refreshes** — five-minute timer, four-minute per-account minimum
+  gap, and HTTP 429 backoff from 10 to 60 minutes, saved across launches.
+- **Keychain only** — credentials stay in the login Keychain. No logging,
+  telemetry, analytics, or third-party dependencies.
+- **Your controls** — Settings tabs for launch at login, menu-bar providers,
+  refresh cadence, and 70% / 90% alerts; rename, drag-reorder, remove, and
+  connect accounts.
+- **Liquid Glass look** — translucent panel, glass toggles, usage bars,
+  animated numbers, and a refresh tooltip. Green / yellow / red at 70% / 90%.
+- **Menu bar** — 16 pt template icons, 13 pt system font, each provider's
+  favicon and headline number.
 
 ## Requirements
 
