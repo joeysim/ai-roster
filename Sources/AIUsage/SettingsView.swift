@@ -4,6 +4,9 @@ import AIUsageCore
 struct SettingsView: View {
     @Environment(UsageService.self) private var service
     @State private var showingAdd = false
+    @State private var renameTarget: Account?
+    @State private var renameDraft = ""
+    @State private var removeTarget: Account?
 
     var body: some View {
         Group {
@@ -17,6 +20,47 @@ struct SettingsView: View {
         }
         .frame(minWidth: 480, minHeight: 340)
         .task { await service.refreshIfStale() }
+        .alert("Rename Account", isPresented: renamePresented) {
+            TextField("Label", text: $renameDraft)
+            Button("Save") {
+                if let target = renameTarget {
+                    service.renameAccount(target.id, label: renameDraft)
+                }
+                renameTarget = nil
+            }
+            Button("Cancel", role: .cancel) { renameTarget = nil }
+        } message: {
+            Text("Choose a name for this account.")
+        }
+        .alert(removeTitle, isPresented: removePresented) {
+            Button("Remove", role: .destructive) {
+                if let target = removeTarget {
+                    service.removeAccount(target.id)
+                }
+                removeTarget = nil
+            }
+            Button("Cancel", role: .cancel) { removeTarget = nil }
+        } message: {
+            Text("Its saved credential will be deleted.")
+        }
+    }
+
+    private var renamePresented: Binding<Bool> {
+        Binding(
+            get: { renameTarget != nil },
+            set: { if !$0 { renameTarget = nil } }
+        )
+    }
+
+    private var removePresented: Binding<Bool> {
+        Binding(
+            get: { removeTarget != nil },
+            set: { if !$0 { removeTarget = nil } }
+        )
+    }
+
+    private var removeTitle: String {
+        removeTarget.map { "Remove \($0.label)?" } ?? "Remove account?"
     }
 
     private var accountsList: some View {
@@ -43,7 +87,17 @@ struct SettingsView: View {
                         if !owned.isEmpty {
                             Section {
                                 ForEach(owned) { account in
-                                    AccountSettingsRow(account: account)
+                                    AccountSettingsRow(
+                                        account: account,
+                                        onRename: {
+                                            renameDraft = account.label
+                                            // defer past the menu's dismissal before presenting the alert
+                                            DispatchQueue.main.async { renameTarget = account }
+                                        },
+                                        onRemove: {
+                                            DispatchQueue.main.async { removeTarget = account }
+                                        }
+                                    )
                                 }
                             } header: {
                                 HStack(spacing: 5) {
@@ -62,9 +116,8 @@ struct SettingsView: View {
 private struct AccountSettingsRow: View {
     @Environment(UsageService.self) private var service
     let account: Account
-    @State private var renaming = false
-    @State private var confirmRemove = false
-    @State private var draftLabel = ""
+    let onRename: () -> Void
+    let onRemove: () -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -90,12 +143,9 @@ private struct AccountSettingsRow: View {
                 statusView
             }
             Menu {
-                Button("Rename…") {
-                    draftLabel = account.label
-                    renaming = true
-                }
+                Button("Rename…") { onRename() }
                 Divider()
-                Button("Remove Account…", role: .destructive) { confirmRemove = true }
+                Button("Remove Account…", role: .destructive) { onRemove() }
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: 22, height: 22)
@@ -107,19 +157,6 @@ private struct AccountSettingsRow: View {
             .help("Rename or remove \(account.label)")
         }
         .padding(.vertical, 4)
-        .alert("Rename Account", isPresented: $renaming) {
-            TextField("Label", text: $draftLabel)
-            Button("Save") { service.renameAccount(account.id, label: draftLabel) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Choose a name for this account.")
-        }
-        .alert("Remove \(account.label)?", isPresented: $confirmRemove) {
-            Button("Remove", role: .destructive) { service.removeAccount(account.id) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Its saved credential will be deleted.")
-        }
     }
 
     private var entry: AccountReading? { service.readings[account.id] }

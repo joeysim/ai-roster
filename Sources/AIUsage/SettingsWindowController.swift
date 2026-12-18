@@ -11,6 +11,10 @@ final class SettingsWindowController {
     private var window: NSWindow?
 
     func show(service: UsageService) {
+        // Close the menu bar popover first so the settings window is alone on screen.
+        if let key = NSApp.keyWindow, key !== window {
+            key.close()
+        }
         if window == nil {
             let hosting = NSHostingView(rootView: SettingsView().environment(service))
             let window = NSWindow(
