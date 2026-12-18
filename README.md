@@ -52,6 +52,10 @@ Click it for the per-account breakdown; the gear opens Settings.
   connect accounts.
 - **Liquid Glass look** — translucent panel, glass toggles, usage bars,
   animated numbers, and a refresh tooltip. Green / yellow / red at 70% / 90%.
+- **Updates built in** — Settings → General has **Check now** and an **Update
+  automatically** toggle (checks GitHub Releases on launch and installs a newer
+  zip in place); a newer release also shows an Install pill in the popover
+  footer.
 - **Menu bar** — 16 pt template icons, 13 pt system font, each provider's
   favicon and headline number.
 

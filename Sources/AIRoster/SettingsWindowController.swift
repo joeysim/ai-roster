@@ -16,7 +16,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             key.close()
         }
         if window == nil {
-            let hosting = NSHostingView(rootView: SettingsView().environment(service))
+            let hosting = NSHostingView(
+                rootView: SettingsView().environment(service).environment(UpdateController.shared)
+            )
             let effect = NSVisualEffectView()
             effect.material = .underWindowBackground
             effect.blendingMode = .behindWindow

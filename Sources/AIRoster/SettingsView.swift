@@ -433,6 +433,8 @@ private struct SettingRow<Control: View>: View {
 // MARK: - General pane
 
 private struct GeneralPane: View {
+    @Environment(UpdateController.self) private var updates
+    @AppStorage("autoUpdate") private var autoUpdate = false
     @AppStorage("refreshMinutes") private var refreshMinutes = 5
     @AppStorage("barShowClaude") private var showClaude = true
     @AppStorage("barShowChatGPT") private var showChatGPT = true
@@ -483,6 +485,33 @@ private struct GeneralPane: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .fixedSize()
+            }
+            SettingRow(
+                title: "Updates",
+                subtitle: updates.statusText
+            ) {
+                HStack(spacing: 8) {
+                    if let release = updates.availableRelease {
+                        Button("Install \(release.tagName)") {
+                            Task { await updates.installAvailableUpdate() }
+                        }
+                        .buttonStyle(GlassPillButtonStyle(prominent: true))
+                    }
+                    Button("Check now") {
+                        Task { await updates.checkForUpdates() }
+                    }
+                    .buttonStyle(GlassPillButtonStyle())
+                }
+                .disabled(updates.isBusy)
+            }
+            SettingRow(
+                title: "Update automatically",
+                subtitle: "Check on launch and install newer releases"
+            ) {
+                Toggle("", isOn: $autoUpdate)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
             }
         }
         .padding(.horizontal, 6)

@@ -32,6 +32,10 @@ struct AIRosterApp: App {
         }
         Task { @MainActor in
             await AppBootstrap.run(service: service)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                await UpdateController.shared.checkOnLaunch()
+            }
             while !Task.isCancelled {
                 let stored = UserDefaults.standard.integer(forKey: "refreshMinutes")
                 let minutes = stored > 0 ? stored : 5
@@ -58,6 +62,7 @@ struct AIRosterApp: App {
         MenuBarExtra {
             PopoverView()
                 .environment(service)
+                .environment(UpdateController.shared)
         } label: {
             MenuBarLabel(service: service)
         }

@@ -4,6 +4,7 @@ import AIRosterCore
 
 struct PopoverView: View {
     @Environment(UsageService.self) private var service
+    @Environment(UpdateController.self) private var updates
     @AppStorage("sortMode") private var sortModeRaw = "worst"
     @State private var hoveredRow: UUID?
     @State private var showRefreshTip = false
@@ -160,9 +161,15 @@ struct PopoverView: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 8) {
             Text(updatedText).font(.system(size: 10.5)).foregroundStyle(.tertiary)
             Spacer()
+            if let release = updates.availableRelease {
+                Button("Install \(release.tagName)") {
+                    Task { await updates.installAvailableUpdate() }
+                }
+                .buttonStyle(GlassPillButtonStyle(prominent: true))
+            }
             Button("Quit") { NSApp.terminate(nil) }
                 .buttonStyle(GlassPillButtonStyle())
         }

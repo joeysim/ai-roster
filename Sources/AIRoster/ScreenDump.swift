@@ -37,8 +37,18 @@ enum ScreenDump {
             ),
         ])
         await service.refreshAll()
-        await render(PopoverView().environment(service), width: 340, height: nil, to: directory.appendingPathComponent("popover.png"))
-        await render(SettingsView(reservesTitlebarSpace: false).environment(service), width: 580, height: 540, to: directory.appendingPathComponent("settings.png"))
+        let previewUpdates = UpdateController(
+            checker: UpdateChecker(http: PreviewHTTP()),
+            currentVersion: "0.2.1"
+        )
+        await render(
+            PopoverView().environment(service).environment(previewUpdates),
+            width: 340, height: nil, to: directory.appendingPathComponent("popover.png")
+        )
+        await render(
+            SettingsView(reservesTitlebarSpace: false).environment(service).environment(previewUpdates),
+            width: 580, height: 540, to: directory.appendingPathComponent("settings.png")
+        )
         await render(AddAccountView(onDone: {}).environment(service), width: 360, height: 430, to: directory.appendingPathComponent("add-account.png"))
         if let bar = MenuBarTitle.image(for: service.barSegments()) {
             write2x(bar, to: directory.appendingPathComponent("menubar.png"))
