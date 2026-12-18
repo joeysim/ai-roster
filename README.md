@@ -7,6 +7,8 @@
 <p align="center">
   <em>Every AI account, one lineup.</em><br>
   A small macOS menu bar app that shows how much of each AI subscription you've used — every Claude account, every ChatGPT account, and LunaRoute — at a glance.
+
+[Website](https://joeysim.github.io/ai-roster/) · [Releases](https://github.com/joeysim/ai-roster/releases/latest)
 </p>
 
 <p align="center">
@@ -59,7 +61,15 @@ Click it for the per-account breakdown; the gear opens Settings.
 - Optional: the [`codex` CLI](https://github.com/openai/codex) for the ChatGPT
   "Connect with browser…" flow
 
-## Build and run
+## Install
+
+**Download** the latest release zip from
+[Releases](https://github.com/joeysim/ai-roster/releases/latest), unzip it, and
+move `AI Roster.app` to `/Applications`. Releases are ad-hoc signed (not
+notarized yet), so the first launch needs right-click → **Open**, or System
+Settings → Privacy & Security → **Open Anyway**.
+
+**Or build from source:**
 
 ```bash
 bash scripts/bundle.sh
@@ -67,7 +77,8 @@ open "dist/AI Roster.app"
 ```
 
 To keep it around: copy `dist/AI Roster.app` to `/Applications` and add it under
-System Settings → General → Login Items.
+System Settings → General → Login Items (or toggle **Launch at login** in
+Settings → General).
 
 `scripts/bundle.sh` signs ad-hoc by default. Keychain "Always Allow" is tied to
 the code signature, so each rebuild resets it (one prompt for the vault item,
