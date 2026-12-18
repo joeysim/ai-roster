@@ -56,7 +56,7 @@ private struct MenuBarLabel: View {
                 .renderingMode(.template)
                 .accessibilityLabel(service.barTitle())
         } else {
-            Text("AI Usage")
+            Text("AI Roster")
         }
     }
 }

@@ -27,7 +27,7 @@ struct PopoverView: View {
     private var header: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("AI Usage").font(.system(size: 13, weight: .semibold))
+                Text("AI Roster").font(.system(size: 13, weight: .semibold))
                 Text(updatedText).font(.system(size: 10.5)).foregroundStyle(.tertiary)
             }
             Spacer()

@@ -23,7 +23,7 @@ final class SettingsWindowController {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "AI Usage Settings"
+            window.title = "AI Roster Settings"
             window.contentView = hosting
             window.isReleasedWhenClosed = false
             window.center()

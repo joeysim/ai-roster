@@ -485,7 +485,7 @@ struct ServiceTests {
     }
 
     @Test func barTitleEmptyAndUnreadAccounts() throws {
-        #expect(service.barTitle() == "AI Usage")
+        #expect(service.barTitle() == "AI Roster")
         _ = try importOne(of: .claude, label: "C")
         #expect(service.barTitle() == "C —")
     }

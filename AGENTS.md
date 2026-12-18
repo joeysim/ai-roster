@@ -1,4 +1,4 @@
-# AGENTS.md — AI Usage
+# AGENTS.md — AI Roster
 
 Guidance for contributors and coding agents working in this repo.
 
@@ -10,7 +10,7 @@ Claude, ChatGPT and LunaRoute accounts. SwiftPM package:
 - `Sources/AIUsageCore` — models, parsing, providers, Keychain vault, throttle, `UsageService` (unit-tested, no UI deps)
 - `Sources/AIUsage` — SwiftUI views, menu bar composite, login windows, screen-dump harness
 - `Tests/AIUsageCoreTests` — Swift Testing; run with `swift test`
-- `scripts/bundle.sh` — `swift build -c release` → `dist/AIUsage.app`
+- `scripts/bundle.sh` — `swift build -c release` → `dist/AI Roster.app`
 - `docs/superpowers/` — design docs and plans; `docs/mocks/` — HTML/TasteLab mocks
 
 ## Conventions
@@ -33,7 +33,7 @@ Claude, ChatGPT and LunaRoute accounts. SwiftPM package:
   red >90%.
 - **TDD**: core behavior gets a failing test first in `Tests/AIUsageCoreTests`.
 - **Work lands on `main`**; verify with `swift test`, `swift build`,
-  `bash scripts/bundle.sh`, then relaunch `dist/AIUsage.app`.
+  `bash scripts/bundle.sh`, then relaunch `dist/AI Roster.app`.
 - **Don't commit secrets or personal identifiers** (real emails, account/org
   ids); use `alex@example.com`-style placeholders and fake tokens in fixtures.
 - `AIUsage --render-screens <dir>` writes 2x PNGs of every screen for design

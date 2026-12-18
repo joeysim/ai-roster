@@ -1,7 +1,10 @@
-# AI Usage
+# AI Roster
 
-A small macOS menu bar app that shows how much of each AI subscription you've
-used — every Claude account, every ChatGPT account, and LunaRoute — at a glance.
+*Every AI account, one lineup.* A small macOS menu bar app that shows how much
+of each AI subscription you've used — every Claude account, every ChatGPT
+account, and LunaRoute — at a glance.
+
+![App icon](docs/branding/app-icon-concept.png)
 
 ![Popover](docs/screenshots/popover.png)
 
@@ -46,10 +49,10 @@ Click it for the per-account breakdown; the gear opens Settings.
 
 ```bash
 bash scripts/bundle.sh
-open dist/AIUsage.app
+open "dist/AI Roster.app"
 ```
 
-To keep it around: copy `dist/AIUsage.app` to `/Applications` and add it under
+To keep it around: copy `dist/AI Roster.app` to `/Applications` and add it under
 System Settings → General → Login Items.
 
 `scripts/bundle.sh` signs ad-hoc by default. Keychain "Always Allow" is tied to
@@ -113,7 +116,7 @@ without notice.
 ```bash
 swift test                                   # 91 unit tests (Swift Testing)
 swift run AIUsage --render-screens /tmp/shots  # 2x PNGs of every screen, for design review
-bash scripts/bundle.sh                       # build dist/AIUsage.app
+bash scripts/bundle.sh                       # build dist/AI Roster.app
 ```
 
 Layout: `Sources/AIUsageCore` (models, parsing, providers, Keychain vault,

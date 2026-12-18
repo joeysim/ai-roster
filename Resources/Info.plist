@@ -7,9 +7,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>com.joeysimhon.aiusage</string>
 	<key>CFBundleName</key>
-	<string>AI Usage</string>
+	<string>AI Roster</string>
 	<key>CFBundleDisplayName</key>
-	<string>AI Usage</string>
+	<string>AI Roster</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

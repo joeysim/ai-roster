@@ -298,7 +298,7 @@ public final class UsageService {
 
     public func barTitle() -> String {
         let segments = barSegments()
-        guard !segments.isEmpty else { return "AI Usage" }
+        guard !segments.isEmpty else { return "AI Roster" }
         return segments.map { segment in
             let letter = switch segment.provider {
             case .claude: "C"
