@@ -104,3 +104,14 @@ private let claudeBootstrapJSON = #"{"account":{"lastActiveOrgId":"org-9"}}"#
         )
     }
 }
+
+@Test func claudeCookieRejectsUnsafeOrgID() async {
+    let http = StubHTTP { _ in (200, claudeCookieUsageJSON) }
+    let cred = Credential(sessionKey: "sk-ant-sid01-abc", orgID: "org/../../other?x=1", plan: "Ultra")
+    await #expect(throws: ProviderError.decoding("claude org id")) {
+        _ = try await ClaudeProvider().fetchUsage(
+            account: Account(provider: .claude, label: "Claude"),
+            credential: cred, http: http, now: Date()
+        )
+    }
+}

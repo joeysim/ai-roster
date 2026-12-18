@@ -115,7 +115,11 @@ public struct ClaudeProvider: UsageProvider {
                 plan = info.plan
             }
         }
-        guard let orgID, !orgID.isEmpty else { throw ProviderError.decoding("claude org id") }
+        // orgID is interpolated into the request path: accept only the
+        // characters a real org id uses (letters, digits, hyphen).
+        guard let orgID, !orgID.isEmpty,
+              orgID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
+        else { throw ProviderError.decoding("claude org id") }
 
         let url = URL(string: "https://claude.ai/api/organizations/\(orgID)/usage")!
         let (data, response) = try await http.send(webRequest(url, orgID: orgID))

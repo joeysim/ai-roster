@@ -33,7 +33,10 @@ enum CodexLogin {
         }
         let codexHome = fileManager.temporaryDirectory
             .appendingPathComponent("aiusage-codex-\(UUID().uuidString)", isDirectory: true)
-        try fileManager.createDirectory(at: codexHome, withIntermediateDirectories: true)
+        try fileManager.createDirectory(
+            at: codexHome, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         defer { try? fileManager.removeItem(at: codexHome) }
 
         let process = Process()

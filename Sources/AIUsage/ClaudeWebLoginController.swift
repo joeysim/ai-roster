@@ -148,7 +148,7 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
         checkID += 1
         let store = WKWebsiteDataStore.default().httpCookieStore
         store.getAllCookies { [weak self] cookies in
-            let claudeCookies = cookies.filter { $0.domain.contains("claude.ai") }
+            let claudeCookies = cookies.filter { Self.isClaudeDomain($0.domain) }
             let group = DispatchGroup()
             for cookie in claudeCookies {
                 group.enter()
@@ -172,15 +172,21 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
         detected = nil
     }
 
+    /// True for claude.ai and its subdomains only ("evilclaude.ai" is not).
+    nonisolated static func isClaudeDomain(_ domain: String) -> Bool {
+        let d = domain.lowercased()
+        return d == "claude.ai" || d.hasSuffix(".claude.ai")
+    }
+
     private func checkForSessionCookie() {
         checkID += 1
         let id = checkID
         WKWebsiteDataStore.default().httpCookieStore.getAllCookies { [weak self] cookies in
             let session = cookies.first {
-                $0.name == "sessionKey" && $0.domain.contains("claude.ai") && !$0.value.isEmpty
+                $0.name == "sessionKey" && Self.isClaudeDomain($0.domain) && !$0.value.isEmpty
             }
             let org = cookies.first {
-                $0.name == "lastActiveOrg" && $0.domain.contains("claude.ai") && !$0.value.isEmpty
+                $0.name == "lastActiveOrg" && Self.isClaudeDomain($0.domain) && !$0.value.isEmpty
             }?.value
             DispatchQueue.main.async {
                 guard let self, id == self.checkID else { return }
