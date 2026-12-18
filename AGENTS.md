@@ -31,6 +31,7 @@ Claude, ChatGPT and LunaRoute accounts. SwiftPM package:
   Settings only (rename/reorder/remove there), provider favicons as template
   images, 16 pt menu bar icons / 13 pt system text, green ≤70% / yellow ≤90% /
   red >90%.
+- **Copy**: never use em dashes (—) or en dashes as separators in UI copy, site text, docs, or posts.
 - **TDD**: core behavior gets a failing test first in `Tests/AIRosterCoreTests`.
 - **SemVer releases**: version in `VERSION`, tags `vX.Y.Z`, cut with
   `scripts/release.sh <version>` (builds and attaches a zip to a GitHub release).
