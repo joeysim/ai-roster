@@ -128,6 +128,12 @@ public final class UsageService {
         }) {
             let id = accounts[index].id
             try credentials.save(finalCredential, id)
+            if let plan = result.plan, accounts[index].plan != plan {
+                var updated = accounts
+                updated[index].plan = plan
+                accounts = updated
+                try? store.save(updated)
+            }
             readings[id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
             return
         }
@@ -136,7 +142,8 @@ public final class UsageService {
         let account = Account(
             provider: .claude,
             label: trimmedLabel.isEmpty ? "Claude" : trimmedLabel,
-            accountKey: resolvedOrg
+            accountKey: resolvedOrg,
+            plan: result.plan
         )
         try credentials.save(finalCredential, account.id)
         var updated = accounts
@@ -321,6 +328,13 @@ public final class UsageService {
             persistThrottle()
             if let rotated = result.credential {
                 try credentials.save(rotated, account.id)
+            }
+            if let plan = result.plan, let index = accounts.firstIndex(where: { $0.id == account.id }),
+               accounts[index].plan != plan {
+                var updated = accounts
+                updated[index].plan = plan
+                accounts = updated
+                try? store.save(updated)
             }
             readings[account.id] = AccountReading(reading: result.reading, fetchedAt: now(), state: .ok)
         } catch let error as ProviderError where error == .needsAuth {

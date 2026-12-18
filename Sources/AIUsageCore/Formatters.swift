@@ -1,6 +1,22 @@
 import Foundation
 
 public enum Format {
+    /// Human label for a subscription/plan identifier from any provider
+    /// ("prolite" -> "Pro Lite", "teams" -> "Teams", "api_individual" -> "Api Individual").
+    public static func planName(_ raw: String) -> String {
+        switch raw.lowercased() {
+        case "prolite": return "Pro Lite"
+        case "plus": return "Plus"
+        case "pro": return "Pro"
+        case "free": return "Free"
+        case "team", "teams": return "Teams"
+        case "enterprise": return "Enterprise"
+        case "edu": return "Edu"
+        case "max": return "Max"
+        default: return raw.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+
     public static func percent(_ value: Double) -> String {
         let clamped = min(100, max(0, value))
         return "\(Int(clamped.rounded()))%"

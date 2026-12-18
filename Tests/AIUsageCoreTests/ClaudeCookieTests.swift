@@ -30,11 +30,12 @@ private let claudeBootstrapJSON = #"{"account":{"lastActiveOrgId":"org-9"}}"#
         }
         return (404, "{}")
     }
-    let cred = Credential(sessionKey: "sk-ant-sid01-abc", orgID: "org-1")
+    let cred = Credential(sessionKey: "sk-ant-sid01-abc", orgID: "org-1", plan: "Ultra")
     let result = try await ClaudeProvider().fetchUsage(
         account: Account(provider: .claude, label: "Claude"),
         credential: cred, http: http, now: Date()
     )
+    #expect(result.plan == "Ultra")
     #expect(result.reading.windows.map(\.name) == ["5-hour", "7-day"])
     #expect(result.reading.windows.first?.usedPercent == 37.0)
     let req = try #require(http.requests.first)

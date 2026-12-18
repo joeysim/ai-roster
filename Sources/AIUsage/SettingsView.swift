@@ -236,7 +236,17 @@ private struct AccountSettingsRow: View {
                 .accessibilityHidden(true)
             ProviderIcon(provider: account.provider, size: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(account.label).fontWeight(.medium)
+                HStack(spacing: 6) {
+                    Text(account.label).fontWeight(.medium)
+                    if let plan = account.plan {
+                        Text(plan)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(Color.primary.opacity(0.09)))
+                    }
+                }
                 if let key = account.accountKey, !key.isEmpty {
                     Text(key)
                         .font(.system(.caption, design: .monospaced))

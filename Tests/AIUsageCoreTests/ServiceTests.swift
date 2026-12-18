@@ -362,16 +362,29 @@ struct ServiceTests {
         #expect(claude.calls.count == 1)
     }
 
+    @Test func refreshUpdatesAccountPlan() async throws {
+        _ = try importOne(of: .claude, label: "C")
+        claude.outcome = .success(ProviderResult(
+            reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 10)]),
+            plan: "Ultra"
+        ))
+        await service.refreshAll()
+        #expect(service.accounts.first?.plan == "Ultra")
+        #expect(AccountStore(fileURL: dir.appendingPathComponent("accounts.json")).accounts.first?.plan == "Ultra")
+    }
+
     @Test func connectClaudeSavesCookieAccount() async throws {
         claude.outcome = .success(ProviderResult(
             reading: ProviderReading(windows: [UsageWindow(name: "7-day", usedPercent: 62)]),
-            credential: Credential(sessionKey: "sk-ant-sid01-abc", orgID: "org-9")
+            credential: Credential(sessionKey: "sk-ant-sid01-abc", orgID: "org-9"),
+            plan: "Ultra"
         ))
         try await service.connectClaude(sessionKey: "sk-ant-sid01-abc", orgID: nil, label: "Main")
         let account = try #require(service.accounts.first)
         #expect(account.provider == .claude)
         #expect(account.label == "Main")
         #expect(account.accountKey == "org-9")
+        #expect(account.plan == "Ultra")
         let stored = try #require(try credentials.load(account.id))
         #expect(stored.sessionKey == "sk-ant-sid01-abc")
         #expect(stored.orgID == "org-9")

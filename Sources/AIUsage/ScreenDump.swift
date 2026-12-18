@@ -16,11 +16,11 @@ enum ScreenDump {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? service.addImported([
             ImportedAccount(
-                account: Account(provider: .claude, label: "Personal"),
+                account: Account(provider: .claude, label: "Personal", plan: "Ultra"),
                 credential: Credential(accessToken: "at")
             ),
             ImportedAccount(
-                account: Account(provider: .claude, label: "Work"),
+                account: Account(provider: .claude, label: "Work", plan: "Ultra"),
                 credential: Credential(accessToken: "at")
             ),
             ImportedAccount(

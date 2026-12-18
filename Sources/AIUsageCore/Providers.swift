@@ -3,10 +3,12 @@ import Foundation
 public struct ProviderResult: Equatable, Sendable {
     public var reading: ProviderReading
     public var credential: Credential?
+    public var plan: String?
 
-    public init(reading: ProviderReading, credential: Credential? = nil) {
+    public init(reading: ProviderReading, credential: Credential? = nil, plan: String? = nil) {
         self.reading = reading
         self.credential = credential
+        self.plan = plan
     }
 }
 
@@ -72,7 +74,11 @@ public struct ClaudeProvider: UsageProvider {
         request.setValue("claude-cli/2.0 (external, cli)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await http.send(request)
         try checkStatus(response)
-        return ProviderResult(reading: try UsageParsing.parseClaude(data), credential: rotated)
+        return ProviderResult(
+            reading: try UsageParsing.parseClaude(data),
+            credential: rotated,
+            plan: cred.plan
+        )
     }
 
     /// claude.ai web-session path (`sessionKey` cookie): the same data as the
@@ -94,22 +100,19 @@ public struct ClaudeProvider: UsageProvider {
         }
 
         var orgID = credential.orgID
-        if orgID == nil || orgID?.isEmpty == true {
+        var plan = credential.plan
+        if orgID == nil || orgID?.isEmpty == true || plan == nil {
             let (data, response) = try await http.send(webRequest(Self.bootstrapURL))
             try checkStatus(response)
-            guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let account = root["account"] as? [String: Any]
-            else { throw ProviderError.decoding("claude bootstrap") }
-            // The bootstrap shape moved over time: `lastActiveOrgId` was
-            // dropped in favor of `memberships[].organization.uuid`.
-            let direct = account["lastActiveOrgId"] as? String
-            let membershipOrg = (account["memberships"] as? [[String: Any]])?
-                .compactMap { ($0["organization"] as? [String: Any])?["uuid"] as? String }
-                .first
-            guard let resolved = direct ?? membershipOrg, !resolved.isEmpty else {
-                throw ProviderError.decoding("claude org id")
+            if orgID == nil || orgID?.isEmpty == true {
+                guard let resolved = UsageParsing.claudeBootstrapOrg(data) else {
+                    throw ProviderError.decoding("claude org id")
+                }
+                orgID = resolved
             }
-            orgID = resolved
+            if plan == nil {
+                plan = UsageParsing.claudeBootstrapPlan(data, orgID: orgID)
+            }
         }
         guard let orgID, !orgID.isEmpty else { throw ProviderError.decoding("claude org id") }
 
@@ -117,15 +120,16 @@ public struct ClaudeProvider: UsageProvider {
         let (data, response) = try await http.send(webRequest(url, orgID: orgID))
         try checkStatus(response)
         let reading = try UsageParsing.parseClaude(data)
-        let rotated: Credential? = credential.orgID == orgID ? nil : Credential(
+        let rotated: Credential? = (credential.orgID == orgID && credential.plan == plan) ? nil : Credential(
             accessToken: credential.accessToken,
             refreshToken: credential.refreshToken,
             expiresAt: credential.expiresAt,
             accountID: credential.accountID,
             sessionKey: sessionKey,
-            orgID: orgID
+            orgID: orgID,
+            plan: plan
         )
-        return ProviderResult(reading: reading, credential: rotated)
+        return ProviderResult(reading: reading, credential: rotated, plan: plan)
     }
 
     static func refresh(
@@ -203,7 +207,11 @@ public struct ChatGPTProvider: UsageProvider {
             (data, response) = try await http.send(usageRequest(fresh.accessToken))
         }
         try checkStatus(response)
-        return ProviderResult(reading: try UsageParsing.parseChatGPT(data), credential: rotated)
+        return ProviderResult(
+            reading: try UsageParsing.parseChatGPT(data),
+            credential: rotated,
+            plan: UsageParsing.chatGPTPlan(data)
+        )
     }
 }
 
@@ -224,7 +232,8 @@ public struct LunaRouteProvider: UsageProvider {
         let keyData = try await Self.get(Self.keyURL, token: credential.accessToken, http: http)
         var reading = try UsageParsing.parseLunaRoute(modelData: modelData, keyData: keyData)
         reading.capacity = await Self.fetchCapacity(token: credential.accessToken, http: http)
-        return ProviderResult(reading: reading, credential: nil)
+        let plan = reading.capacity?.plan.map(Format.planName)
+        return ProviderResult(reading: reading, credential: nil, plan: plan)
     }
 
     static func get(_ url: URL, token: String, http: any HTTPClient) async throws -> Data {

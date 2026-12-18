@@ -9,12 +9,22 @@ public struct Account: Codable, Identifiable, Equatable, Sendable {
     public var provider: Provider
     public var label: String
     public var accountKey: String?
+    /// Account type / plan, filled automatically from provider responses
+    /// (e.g. "Ultra", "Pro Lite", "Teams").
+    public var plan: String?
 
-    public init(id: UUID = UUID(), provider: Provider, label: String, accountKey: String? = nil) {
+    public init(
+        id: UUID = UUID(),
+        provider: Provider,
+        label: String,
+        accountKey: String? = nil,
+        plan: String? = nil
+    ) {
         self.id = id
         self.provider = provider
         self.label = label
         self.accountKey = accountKey
+        self.plan = plan
     }
 }
 
@@ -148,6 +158,9 @@ public struct Credential: Codable, Equatable, Sendable {
     /// for the cookie-based usage endpoint.
     public var sessionKey: String?
     public var orgID: String?
+    /// Cached plan name for credentials whose usage response carries no plan
+    /// (claude.ai resolves it once via /api/bootstrap).
+    public var plan: String?
 
     public init(
         accessToken: String = "",
@@ -155,7 +168,8 @@ public struct Credential: Codable, Equatable, Sendable {
         expiresAt: Date? = nil,
         accountID: String? = nil,
         sessionKey: String? = nil,
-        orgID: String? = nil
+        orgID: String? = nil,
+        plan: String? = nil
     ) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken
@@ -163,6 +177,7 @@ public struct Credential: Codable, Equatable, Sendable {
         self.accountID = accountID
         self.sessionKey = sessionKey
         self.orgID = orgID
+        self.plan = plan
     }
 }
 

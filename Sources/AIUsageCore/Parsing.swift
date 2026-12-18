@@ -33,12 +33,27 @@ public enum CredentialParser {
             throw ProviderError.badCredential("missing accessToken")
         }
         let expiresAt = (obj["expiresAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        let plan = claudePlan(
+            tier: obj["rateLimitTier"] as? String,
+            subscription: obj["subscriptionType"] as? String
+        )
         return Credential(
             accessToken: access,
             refreshToken: obj["refreshToken"] as? String,
             expiresAt: expiresAt,
-            accountID: obj["accountUuid"] as? String
+            accountID: obj["accountUuid"] as? String,
+            plan: plan
         )
+    }
+
+    private static func claudePlan(tier: String?, subscription: String?) -> String? {
+        switch tier?.lowercased() {
+        case "default_claude_max_20x": return "Max 20x"
+        case "default_claude_max_5x": return "Max 5x"
+        default: break
+        }
+        guard let subscription, !subscription.isEmpty else { return nil }
+        return Format.planName(subscription)
     }
 
     private static func parseChatGPT(_ text: String) throws -> Credential {
@@ -123,6 +138,51 @@ public enum UsageParsing {
              )
         }
         return ProviderReading(windows: windows)
+    }
+
+    public static func chatGPTPlan(_ data: Data) -> String? {
+        struct Response: Decodable { var plan_type: String? }
+        guard let response = try? JSONDecoder().decode(Response.self, from: data),
+              let plan = response.plan_type, !plan.isEmpty else { return nil }
+        return Format.planName(plan)
+    }
+
+    /// Org id from claude.ai `/api/bootstrap`: `account.lastActiveOrgId` or
+    /// the first membership's `organization.uuid`.
+    public static func claudeBootstrapOrg(_ data: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let account = root["account"] as? [String: Any]
+        else { return nil }
+        if let direct = account["lastActiveOrgId"] as? String, !direct.isEmpty { return direct }
+        return (account["memberships"] as? [[String: Any]])?
+            .compactMap { ($0["organization"] as? [String: Any])?["uuid"] as? String }
+            .first
+    }
+
+    /// Plan name from claude.ai `/api/bootstrap` for the given org (or the
+    /// first membership): `plan_display_name`, else `plan_display_label`,
+    /// else a mapped `rate_limit_tier`, else `analytics_subscription_plan`.
+    public static func claudeBootstrapPlan(_ data: Data, orgID: String?) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let account = root["account"] as? [String: Any],
+              let memberships = account["memberships"] as? [[String: Any]]
+        else { return nil }
+        let organizations = memberships.compactMap { $0["organization"] as? [String: Any] }
+        let org = organizations.first { ($0["uuid"] as? String) == orgID } ?? organizations.first
+        guard let org else { return nil }
+        if let name = org["plan_display_name"] as? String, !name.isEmpty { return name }
+        if let label = org["plan_display_label"] as? String, !label.isEmpty { return label }
+        if let tier = org["rate_limit_tier"] as? String {
+            switch tier.lowercased() {
+            case "default_claude_max_20x": return "Max 20x"
+            case "default_claude_max_5x": return "Max 5x"
+            default: break
+            }
+        }
+        if let analytics = org["analytics_subscription_plan"] as? String, !analytics.isEmpty {
+            return Format.planName(analytics)
+        }
+        return nil
     }
 
     public static func chatGPTEmail(_ data: Data) -> String? {

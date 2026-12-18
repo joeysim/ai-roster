@@ -187,6 +187,13 @@ private struct DenseAccountRow: View {
                         Text(providerName(account.provider))
                             .font(.system(size: 10.5))
                             .foregroundStyle(.secondary)
+                            .fixedSize()
+                    }
+                    if let plan = account.plan {
+                        Text(plan)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                            .fixedSize()
                     }
                     Spacer()
                     Text(presentation.value)
