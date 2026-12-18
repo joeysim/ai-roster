@@ -26,6 +26,13 @@ bash scripts/bundle.sh
 If you changed something visual, run
 `swift run AIRoster --render-screens /tmp/shots` and attach the PNGs.
 
+## Releases
+
+Semantic Versioning (`VERSION` file, tags `vX.Y.Z`). Cut a release with
+`scripts/release.sh <version>` — it commits `VERSION` if needed, tags, builds
+`dist/AI Roster.app`, attaches a zip to a GitHub release and pushes. While
+pre-1.0: breaking changes and features bump MINOR, fixes bump PATCH.
+
 ## Adding a provider
 
 Add a `UsageProvider` in `Sources/AIRosterCore/Providers.swift`, parsing in

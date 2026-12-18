@@ -35,8 +35,13 @@ Click it for the per-account breakdown; the gear opens Settings.
   **Worst / Grouped** toggle when you prefer provider sections.
 - **Dense, no-scroll popover** — accounts fit without scrolling; the layout
   handles a handful of accounts comfortably.
-- **All account management in Settings** — rename, reorder (drag or Move
-  Up/Down), remove, add.
+- **Liquid Glass look** — translucent tinted panel (blur + specular sweep),
+  glass capsule toggles with a sliding thumb, glass circle buttons, glowing
+  gradient bars, hover-glass rows, animated numbers and a hover tooltip on
+  refresh.
+- **Settings tabs** — **Accounts** (rename, drag-reorder, remove, add),
+  **General** (launch at login, which providers show in the menu bar, refresh
+  cadence), **Notifications** (70 % / 90 % threshold alerts).
 - **Automatic account type** — plan names (`Ultra`, `Pro Lite`, `Teams`) are
   detected from provider responses, never typed.
 - **Green / yellow / red** colouring at 70% / 90% (LunaRoute lanes use the
@@ -123,7 +128,7 @@ without notice.
 ## Development
 
 ```bash
-swift test                                   # 91 unit tests (Swift Testing)
+swift test                                   # 96 unit tests (Swift Testing)
 swift run AIRoster --render-screens /tmp/shots  # 2x PNGs of every screen, for design review
 bash scripts/bundle.sh                       # build dist/AI Roster.app
 ```
@@ -135,6 +140,17 @@ throttling, `UsageService`), `Sources/AIRoster` (SwiftUI views, menu bar
 composite, login windows), `Tests/AIRosterCoreTests`. Design docs live in
 `docs/superpowers/`; HTML/TasteLab mocks in `docs/mocks/`. See `AGENTS.md` for
 project conventions.
+
+### Versioning and releases
+
+[Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`, tags `vX.Y.Z`.
+While pre-1.0, breaking changes bump MINOR, features bump MINOR, fixes bump
+PATCH. The version lives in `VERSION` and is injected into the app bundle by
+`scripts/bundle.sh`.
+
+```bash
+scripts/release.sh 0.2.0   # bumps VERSION, tags v0.2.0, builds, pushes, creates a GitHub release with a zip
+```
 
 ## Disclaimer
 

@@ -32,6 +32,8 @@ Claude, ChatGPT and LunaRoute accounts. SwiftPM package:
   images, 16 pt menu bar icons / 13 pt system text, green ≤70% / yellow ≤90% /
   red >90%.
 - **TDD**: core behavior gets a failing test first in `Tests/AIRosterCoreTests`.
+- **SemVer releases**: version in `VERSION`, tags `vX.Y.Z`, cut with
+  `scripts/release.sh <version>` (builds and attaches a zip to a GitHub release).
 - **Work lands on `main`**; verify with `swift test`, `swift build`,
   `bash scripts/bundle.sh`, then relaunch `dist/AI Roster.app`.
 - **Don't commit secrets or personal identifiers** (real emails, account/org
