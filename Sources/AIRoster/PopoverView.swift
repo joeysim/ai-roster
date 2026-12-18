@@ -11,6 +11,7 @@ struct PopoverView: View {
     var body: some View {
         content
             .frame(width: 340)
+            .background(GlassPanelBackground())
             .task { await service.refreshAll() }
     }
 

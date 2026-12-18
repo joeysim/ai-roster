@@ -1,18 +1,13 @@
 import SwiftUI
 import AppKit
 
-/// `AIROSTER_LEGACY_GLASS=1` forces the pre-macOS 26 rendering path (used by
-/// the offscreen screen-dump harness: native glassEffect layers are not
-/// capturable by `cacheDisplay`).
-enum GlassStyle {
-    static let forceLegacy = ProcessInfo.processInfo.environment["AIROSTER_LEGACY_GLASS"] == "1"
-}
-
-// MARK: - Cross-version Liquid Glass helpers
+// MARK: - Glass surface primitives
 //
-// macOS 26: native SwiftUI glass (.glassEffect / GlassEffectContainer /
-// .glassEffectID). macOS 14–15: NSVisualEffectView + gradient highlights with
-// the same geometry, so the layout doesn't change between versions.
+// The glass recipe mirrors docs/mocks/native-polish-mock.html: NSVisualEffectView
+// blur + a tint gradient + specular sweep (top-left) + cool caustic
+// (bottom-right) + gradient glass controls. Native `glassEffect` on macOS 26
+// rendered too faint inside the MenuBarExtra popover, so the same gradient
+// glass is used on every macOS version.
 
 struct VisualEffectView: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .popover
@@ -35,26 +30,73 @@ struct VisualEffectView: NSViewRepresentable {
     }
 }
 
+/// Full-panel glass backdrop: blur, tint gradient, specular sweep, caustic.
+struct GlassPanelBackground: View {
+    var body: some View {
+        ZStack {
+            VisualEffectView(material: .popover, blending: .behindWindow)
+            LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(0.20), location: 0.0),
+                    .init(color: Color(red: 0.82, green: 0.86, blue: 1.0).opacity(0.09), location: 0.22),
+                    .init(color: Color(red: 0.16, green: 0.16, blue: 0.20).opacity(0.42), location: 0.55),
+                    .init(color: Color(red: 0.09, green: 0.09, blue: 0.12).opacity(0.52), location: 1.0),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [Color.white.opacity(0.40), .clear],
+                center: UnitPoint(x: 0.08, y: -0.05), startRadius: 0, endRadius: 240
+            )
+            .blendMode(.screen)
+            RadialGradient(
+                colors: [Color(red: 0.47, green: 0.78, blue: 1.0).opacity(0.22), .clear],
+                center: UnitPoint(x: 1.02, y: 1.05), startRadius: 0, endRadius: 200
+            )
+            .blendMode(.screen)
+        }
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(LinearGradient(
+                    colors: [Color.white.opacity(0.55), Color.white.opacity(0.15)],
+                    startPoint: .leading, endPoint: .trailing
+                ))
+                .frame(height: 1.5)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Tint/specular overlay for the Settings window (its NSVisualEffectView
+/// background is installed by SettingsWindowController).
+struct SettingsGlassTint: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(0.14), location: 0.0),
+                    .init(color: Color(red: 0.16, green: 0.16, blue: 0.20).opacity(0.22), location: 0.45),
+                    .init(color: Color(red: 0.09, green: 0.09, blue: 0.12).opacity(0.32), location: 1.0),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [Color.white.opacity(0.30), .clear],
+                center: UnitPoint(x: 0.06, y: -0.06), startRadius: 0, endRadius: 260
+            )
+            .blendMode(.screen)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 /// Translucent bubble used for hover tooltips.
 struct GlassBubble: ViewModifier {
     var cornerRadius: CGFloat = 12
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if GlassStyle.forceLegacy {
-            legacy(content, shape: shape)
-        } else if #available(macOS 26.0, *) {
-            content
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .glassEffect(.regular, in: shape)
-        } else {
-            legacy(content, shape: shape)
-        }
-    }
-
-    private func legacy(_ content: Content, shape: RoundedRectangle) -> some View {
-        content
+        return content
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background {
@@ -93,39 +135,6 @@ struct GlassSegmentedControl<Value: Hashable & Sendable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            if GlassStyle.forceLegacy {
-                legacyGlass
-            } else if #available(macOS 26.0, *) {
-                liquidGlass
-            } else {
-                legacyGlass
-            }
-        }
-    }
-
-    @available(macOS 26.0, *)
-    private var liquidGlass: some View {
-        GlassEffectContainer(spacing: 2) {
-            HStack(spacing: 2) {
-                ForEach(options, id: \.value) { option in
-                    let selected = option.value == selection
-                    Button {
-                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) {
-                            selection = option.value
-                        }
-                    } label: {
-                        label(option, selected: selected)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(selected ? .regular.interactive() : .identity, in: Capsule())
-                    .glassEffectID(option.value, in: namespace)
-                }
-            }
-        }
-    }
-
-    private var legacyGlass: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == selection
@@ -187,38 +196,19 @@ struct GlassIconButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .modifier(GlassCircleButtonSurface(hovering: hovering))
+        .background(Circle().fill(LinearGradient(
+            colors: [
+                .white.opacity(hovering ? 0.34 : 0.22),
+                .white.opacity(hovering ? 0.14 : 0.08),
+            ],
+            startPoint: .top, endPoint: .bottom
+        )))
+        .overlay(Circle().strokeBorder(.white.opacity(0.26), lineWidth: 1))
+        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
         .foregroundStyle(Color.primary.opacity(hovering ? 1 : 0.85))
         .onHover { hovering = $0; onHover?($0) }
         .help(help)
         .accessibilityLabel(help)
-    }
-}
-
-private struct GlassCircleButtonSurface: ViewModifier {
-    let hovering: Bool
-
-    func body(content: Content) -> some View {
-        if GlassStyle.forceLegacy {
-            legacy(content)
-        } else if #available(macOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Circle())
-        } else {
-            legacy(content)
-        }
-    }
-
-    private func legacy(_ content: Content) -> some View {
-        content
-            .background(Circle().fill(LinearGradient(
-                colors: [
-                    .white.opacity(hovering ? 0.34 : 0.22),
-                    .white.opacity(hovering ? 0.14 : 0.08),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )))
-            .overlay(Circle().strokeBorder(.white.opacity(0.26), lineWidth: 1))
-            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
     }
 }
 
@@ -228,26 +218,6 @@ struct GlassPillButtonStyle: ButtonStyle {
     var prominent = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Group {
-            if GlassStyle.forceLegacy {
-                legacy(configuration)
-            } else if #available(macOS 26.0, *) {
-                configuration.label
-                    .font(.system(size: 11, weight: .semibold))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
-                    .glassEffect(
-                        prominent ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
-                        in: Capsule()
-                    )
-            } else {
-                legacy(configuration)
-            }
-        }
-        .scaleEffect(configuration.isPressed ? 0.96 : 1)
-    }
-
-    private func legacy(_ configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 11, weight: .semibold))
             .padding(.horizontal, 12)
@@ -262,6 +232,7 @@ struct GlassPillButtonStyle: ButtonStyle {
             .overlay(Capsule().strokeBorder(.white.opacity(0.26), lineWidth: 1))
             .foregroundStyle(prominent ? Color.black : Color.primary)
             .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
     }
 }
 

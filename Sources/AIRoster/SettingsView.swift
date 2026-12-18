@@ -59,6 +59,7 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 560, minHeight: 500)
+        .background(SettingsGlassTint())
         .task { await service.refreshAll() }
         .alert("Rename Account", isPresented: renamePresented) {
             TextField("Label", text: $renameDraft)
