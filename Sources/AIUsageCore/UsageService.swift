@@ -204,6 +204,25 @@ public final class UsageService {
         writeBack(group: group, of: account.provider)
     }
 
+    /// Move `id` before (`above`) or after the target row in the same
+    /// provider group — the drag-and-drop drop semantic.
+    public func moveAccount(_ id: UUID, relativeTo targetID: UUID, above: Bool) {
+        guard id != targetID,
+              let dragged = accounts.first(where: { $0.id == id }),
+              let target = accounts.first(where: { $0.id == targetID }),
+              dragged.provider == target.provider
+        else { return }
+        let group = accounts.filter { $0.provider == dragged.provider }
+        guard let from = group.firstIndex(where: { $0.id == id }),
+              let targetIndex = group.firstIndex(where: { $0.id == targetID })
+        else { return }
+        moveAccounts(
+            of: dragged.provider,
+            fromOffsets: IndexSet(integer: from),
+            toOffset: above ? targetIndex : targetIndex + 1
+        )
+    }
+
     private func writeBack(group: [Account], of provider: Provider) {
         var updated = accounts
         var groupIndex = 0

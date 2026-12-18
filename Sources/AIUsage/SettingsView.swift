@@ -1,5 +1,18 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import AIUsageCore
+
+struct DropIndicator: Equatable {
+    var targetID: UUID
+    var above: Bool
+}
+
+private struct RowHeightKey: PreferenceKey {
+    static var defaultValue: [UUID: CGFloat] { [:] }
+    static func reduce(value: inout [UUID: CGFloat], nextValue: () -> [UUID: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
 
 struct SettingsView: View {
     @Environment(UsageService.self) private var service
@@ -7,6 +20,9 @@ struct SettingsView: View {
     @State private var renameTarget: Account?
     @State private var renameDraft = ""
     @State private var removeTarget: Account?
+    @State private var dragging: Account?
+    @State private var dropIndicator: DropIndicator?
+    @State private var rowHeights: [UUID: CGFloat] = [:]
 
     var body: some View {
         Group {
@@ -81,40 +97,125 @@ struct SettingsView: View {
                     .padding(.horizontal, 16)
                 Spacer()
             } else {
-                List {
-                    ForEach(Provider.allCases, id: \.self) { provider in
-                        let owned = service.accounts.filter { $0.provider == provider }
-                        if !owned.isEmpty {
-                            Section {
-                                ForEach(owned) { account in
-                                    AccountSettingsRow(
-                                        account: account,
-                                        onRename: {
-                                            renameDraft = account.label
-                                            // defer past the menu's dismissal before presenting the alert
-                                            DispatchQueue.main.async { renameTarget = account }
-                                        },
-                                        onRemove: {
-                                            DispatchQueue.main.async { removeTarget = account }
-                                        }
-                                    )
-                                }
-                                .onMove { offsets, destination in
-                                    service.moveAccounts(
-                                        of: provider, fromOffsets: offsets, toOffset: destination
-                                    )
-                                }
-                            } header: {
-                                HStack(spacing: 5) {
-                                    ProviderIcon(provider: provider, size: 13)
-                                    Text(providerName(provider))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Provider.allCases, id: \.self) { provider in
+                            let owned = service.accounts.filter { $0.provider == provider }
+                            if !owned.isEmpty {
+                                sectionHeader(provider)
+                                ForEach(Array(owned.enumerated()), id: \.element.id) { index, account in
+                                    if index > 0 {
+                                        Divider()
+                                            .padding(.leading, 46)
+                                            .padding(.trailing, 8)
+                                    }
+                                    row(for: account)
                                 }
                             }
                         }
+                        Spacer(minLength: 10)
+                    }
+                    .padding(.horizontal, 8)
+                    .onPreferenceChange(RowHeightKey.self) { heights in
+                        rowHeights.merge(heights) { _, new in new }
                     }
                 }
             }
         }
+    }
+
+    private func sectionHeader(_ provider: Provider) -> some View {
+        HStack(spacing: 5) {
+            ProviderIcon(provider: provider, size: 13)
+            Text(providerName(provider))
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
+    }
+
+    private func row(for account: Account) -> some View {
+        AccountSettingsRow(
+            account: account,
+            onRename: {
+                renameDraft = account.label
+                // defer past the menu's dismissal before presenting the alert
+                DispatchQueue.main.async { renameTarget = account }
+            },
+            onRemove: {
+                DispatchQueue.main.async { removeTarget = account }
+            }
+        )
+        .background(GeometryReader { proxy in
+            Color.clear.preference(key: RowHeightKey.self, value: [account.id: proxy.size.height])
+        })
+        .overlay(alignment: .top) {
+            if let indicator = dropIndicator, indicator.targetID == account.id, indicator.above {
+                insertionLine
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let indicator = dropIndicator, indicator.targetID == account.id, !indicator.above {
+                insertionLine
+            }
+        }
+        .animation(.easeOut(duration: 0.1), value: dropIndicator)
+        .contentShape(Rectangle())
+        .onDrag {
+            dragging = account
+            return NSItemProvider(object: account.id.uuidString as NSString)
+        }
+        .onDrop(of: [UTType.plainText], delegate: AccountDropDelegate(
+            targetID: account.id,
+            rowHeight: rowHeights[account.id] ?? 46,
+            indicator: $dropIndicator,
+            dragging: $dragging,
+            onMove: { draggedID, targetID, above in
+                service.moveAccount(draggedID, relativeTo: targetID, above: above)
+            }
+        ))
+    }
+
+    private var insertionLine: some View {
+        Capsule()
+            .fill(Color.accentColor)
+            .frame(height: 2.5)
+            .padding(.horizontal, 10)
+    }
+}
+
+private struct AccountDropDelegate: DropDelegate {
+    let targetID: UUID
+    let rowHeight: CGFloat
+    @Binding var indicator: DropIndicator?
+    @Binding var dragging: Account?
+    let onMove: (UUID, UUID, Bool) -> Void
+
+    func dropEntered(info: DropInfo) { update(info) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        update(info)
+        return DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) {
+        if indicator?.targetID == targetID { indicator = nil }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let dragged = dragging
+        indicator = nil
+        dragging = nil
+        guard let dragged, dragged.id != targetID else { return false }
+        onMove(dragged.id, targetID, info.location.y < rowHeight / 2)
+        return true
+    }
+
+    private func update(_ info: DropInfo) {
+        guard let dragged = dragging, dragged.id != targetID else { return }
+        indicator = DropIndicator(targetID: targetID, above: info.location.y < rowHeight / 2)
     }
 }
 
@@ -123,6 +224,7 @@ private struct AccountSettingsRow: View {
     let account: Account
     let onRename: () -> Void
     let onRemove: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -172,7 +274,13 @@ private struct AccountSettingsRow: View {
             .fixedSize()
             .help("Reorder, rename or remove \(account.label)")
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 7)
+        .padding(.horizontal, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(hovering ? Color.primary.opacity(0.06) : .clear)
+        )
+        .onHover { hovering = $0 }
     }
 
     private func canMove(_ direction: MoveDirection) -> Bool {

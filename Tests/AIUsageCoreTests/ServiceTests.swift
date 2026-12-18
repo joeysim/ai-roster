@@ -422,6 +422,24 @@ struct ServiceTests {
         #expect(service.accounts.filter { $0.provider == .chatgpt }.map(\.label) == ["C"])
     }
 
+    @Test func moveAccountRelativeMovesWithinGroup() throws {
+        _ = try importOne(of: .claude, label: "A")
+        let b = try importOne(of: .claude, label: "B")
+        let c = try importOne(of: .claude, label: "C")
+        service.moveAccount(c.id, relativeTo: b.id, above: true)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["A", "C", "B"])
+        let aID = try #require(service.accounts.first { $0.label == "A" }?.id)
+        service.moveAccount(aID, relativeTo: b.id, above: false)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["C", "B", "A"])
+        // no-op across providers
+        let g = try importOne(of: .chatgpt, label: "G")
+        service.moveAccount(aID, relativeTo: g.id, above: true)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["C", "B", "A"])
+        // no-op on itself
+        service.moveAccount(b.id, relativeTo: b.id, above: true)
+        #expect(service.accounts.filter { $0.provider == .claude }.map(\.label) == ["C", "B", "A"])
+    }
+
     // MARK: removeAccount
 
     @Test func removeAccountDeletesCredentialAndPersists() throws {
