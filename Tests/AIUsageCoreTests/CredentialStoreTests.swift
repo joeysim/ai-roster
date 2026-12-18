@@ -81,3 +81,35 @@ private func encodedCredential(_ credential: Credential) -> Data {
 
     #expect(try store.load(id) == credential)
 }
+
+
+@Test func appSupportMigratesLegacyDirectory() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent("aisupport-\(UUID().uuidString)")
+    let legacy = base.appendingPathComponent("AIUsage")
+    try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    try Data("{}".utf8).write(to: legacy.appendingPathComponent("accounts.json"))
+
+    let dir = AppSupport.directory(base: base)
+
+    #expect(dir.lastPathComponent == "AI Roster")
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("accounts.json").path))
+    #expect(!FileManager.default.fileExists(atPath: legacy.path))
+}
+
+@Test func appSupportKeepsExistingCurrentDirectory() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent("aisupport-\(UUID().uuidString)")
+    let current = base.appendingPathComponent("AI Roster")
+    let legacy = base.appendingPathComponent("AIUsage")
+    try FileManager.default.createDirectory(at: current, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    try Data("new".utf8).write(to: current.appendingPathComponent("marker"))
+    try Data("old".utf8).write(to: legacy.appendingPathComponent("marker"))
+
+    let dir = AppSupport.directory(base: base)
+
+    #expect(dir.lastPathComponent == "AI Roster")
+    #expect(try String(contentsOf: current.appendingPathComponent("marker"), encoding: .utf8) == "new")
+    #expect(FileManager.default.fileExists(atPath: legacy.path))
+}

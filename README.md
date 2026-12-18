@@ -1,16 +1,23 @@
 # AI Roster
 
-*Every AI account, one lineup.* A small macOS menu bar app that shows how much
-of each AI subscription you've used — every Claude account, every ChatGPT
-account, and LunaRoute — at a glance.
+<p align="center">
+  <img src="docs/branding/app-icon.png" width="128" alt="AI Roster app icon">
+</p>
 
-![App icon](docs/branding/app-icon.png)
+<p align="center">
+  <em>Every AI account, one lineup.</em><br>
+  A small macOS menu bar app that shows how much of each AI subscription you've used — every Claude account, every ChatGPT account, and LunaRoute — at a glance.
+</p>
 
-![Popover](docs/screenshots/popover.png)
+<p align="center">
+  <img src="docs/screenshots/popover.png" width="340" alt="AI Roster popover">
+</p>
 
 The menu bar shows each provider's favicon with its headline number:
 
-![Menu bar](docs/screenshots/menubar.png)
+<p align="center">
+  <img src="docs/screenshots/menubar.png" width="167" alt="AI Roster menu bar">
+</p>
 
 - **Claude / ChatGPT** — the worst account window (e.g. `62%`)
 - **LunaRoute** — used lanes (`3/10`) from its capacity endpoint, or 7-day
@@ -18,7 +25,9 @@ The menu bar shows each provider's favicon with its headline number:
 
 Click it for the per-account breakdown; the gear opens Settings.
 
-![Settings](docs/screenshots/settings.png)
+<p align="center">
+  <img src="docs/screenshots/settings.png" width="520" alt="AI Roster settings">
+</p>
 
 ## Features
 
@@ -103,7 +112,7 @@ without notice.
 - Credentials (tokens, session keys, API keys) live only in the login Keychain,
   in a single vault item (`com.joeysimhon.aiusage` / `vault`).
 - Account labels, org/account ids, plan names and throttle timestamps live in
-  `~/Library/Application Support/AIUsage/` — no secrets there.
+  `~/Library/Application Support/AI Roster/` — no secrets there.
 - No logging, no telemetry, no analytics, no third-party dependencies. Network
   calls go only to the provider hosts listed above over HTTPS.
 - The app is not sandboxed (it reads your existing CLI credential files for
@@ -118,6 +127,8 @@ swift test                                   # 91 unit tests (Swift Testing)
 swift run AIUsage --render-screens /tmp/shots  # 2x PNGs of every screen, for design review
 bash scripts/bundle.sh                       # build dist/AI Roster.app
 ```
+
+The SwiftPM executable target is still named `AIUsage` (hence `swift run AIUsage`); the app itself is **AI Roster**. Internal module names (`AIUsageCore`, `AIUsage`) and the bundle id `com.joeysimhon.aiusage` are kept for continuity with existing Credentials/Keychain data.
 
 Layout: `Sources/AIUsageCore` (models, parsing, providers, Keychain vault,
 throttling, `UsageService`), `Sources/AIUsage` (SwiftUI views, menu bar

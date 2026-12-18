@@ -37,15 +37,20 @@ enum ScreenDump {
             ),
         ])
         await service.refreshAll()
-        await render(PopoverView().environment(service), size: NSSize(width: 340, height: 620), to: directory.appendingPathComponent("popover.png"))
-        await render(SettingsView().environment(service), size: NSSize(width: 540, height: 420), to: directory.appendingPathComponent("settings.png"))
-        await render(AddAccountView(onDone: {}).environment(service), size: NSSize(width: 360, height: 430), to: directory.appendingPathComponent("add-account.png"))
+        await render(PopoverView().environment(service), width: 340, height: nil, to: directory.appendingPathComponent("popover.png"))
+        await render(SettingsView().environment(service), width: 540, height: 470, to: directory.appendingPathComponent("settings.png"))
+        await render(AddAccountView(onDone: {}).environment(service), width: 360, height: 430, to: directory.appendingPathComponent("add-account.png"))
         if let bar = MenuBarTitle.image(for: service.barSegments()) {
-            write(bar, to: directory.appendingPathComponent("menubar.png"))
+            write2x(bar, to: directory.appendingPathComponent("menubar.png"))
         }
     }
 
-    private static func render<V: View>(_ view: V, size: NSSize, to url: URL) async {
+    /// Renders a view at 2x. With `height: nil` the height is fitted to the
+    /// content (no empty band under/above the view).
+    private static func render<V: View>(
+        _ view: V, width: CGFloat, height: CGFloat?, to url: URL
+    ) async {
+        let size = NSSize(width: width, height: height ?? 300)
         let hosting = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
         hosting.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(
@@ -59,25 +64,44 @@ enum ScreenDump {
         hosting.layoutSubtreeIfNeeded()
         try? await Task.sleep(for: .milliseconds(200))
         hosting.layoutSubtreeIfNeeded()
+        var finalSize = size
+        if height == nil {
+            let fitted = ceil(hosting.fittingSize.height)
+            if fitted > 10 {
+                finalSize = NSSize(width: width, height: fitted)
+                hosting.frame = NSRect(origin: .zero, size: finalSize)
+                window.setContentSize(finalSize)
+                hosting.layoutSubtreeIfNeeded()
+            }
+        }
         window.displayIfNeeded()
         defer { window.orderOut(nil) }
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,
-            pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+            pixelsWide: Int(finalSize.width * 2), pixelsHigh: Int(finalSize.height * 2),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ) else { return }
-        rep.size = size
+        rep.size = finalSize
         hosting.cacheDisplay(in: hosting.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else { return }
         try? png.write(to: url)
     }
 
-    private static func write(_ image: NSImage, to url: URL) {
-        guard let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff),
-              let png = rep.representation(using: .png, properties: [:]) else { return }
-        try? png.write(to: url)
+    /// 2x PNG of a template image, drawn in its resolved (template) color.
+    private static func write2x(_ image: NSImage, to url: URL) {
+        let w = Int((image.size.width * 2).rounded()), h = Int((image.size.height * 2).rounded())
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else { return }
+        rep.size = image.size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(origin: .zero, size: image.size), from: .zero, operation: .sourceOver, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 }
 

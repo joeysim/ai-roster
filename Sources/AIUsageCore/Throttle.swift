@@ -31,9 +31,7 @@ public struct FileThrottleStore: ThrottleStore {
     }
 
     public init() {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("AIUsage", isDirectory: true)
-        self.url = dir.appendingPathComponent("throttle.json")
+        self.url = AppSupport.directory().appendingPathComponent("throttle.json")
     }
 
     public func load() -> ThrottleState {

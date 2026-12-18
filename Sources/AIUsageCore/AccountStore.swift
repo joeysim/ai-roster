@@ -11,9 +11,7 @@ public final class AccountStore {
     }
 
     public convenience init() {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("AIUsage", isDirectory: true)
-        self.init(fileURL: dir.appendingPathComponent("accounts.json"))
+        self.init(fileURL: AppSupport.directory().appendingPathComponent("accounts.json"))
     }
 
     public func save(_ accounts: [Account]) throws {
