@@ -1,0 +1,40 @@
+# AGENTS.md — AI Usage
+
+Guidance for contributors and coding agents working in this repo.
+
+## What this is
+
+A macOS menu bar app (SwiftUI `MenuBarExtra`, `LSUIElement`) showing usage across
+Claude, ChatGPT and LunaRoute accounts. SwiftPM package:
+
+- `Sources/AIUsageCore` — models, parsing, providers, Keychain vault, throttle, `UsageService` (unit-tested, no UI deps)
+- `Sources/AIUsage` — SwiftUI views, menu bar composite, login windows, screen-dump harness
+- `Tests/AIUsageCoreTests` — Swift Testing; run with `swift test`
+- `scripts/bundle.sh` — `swift build -c release` → `dist/AIUsage.app`
+- `docs/superpowers/` — design docs and plans; `docs/mocks/` — HTML/TasteLab mocks
+
+## Conventions
+
+- **No manual input for derived data.** Account type/plan, emails, org ids are
+  pulled automatically from provider responses and cached (e.g. `Account.plan`).
+- **Secrets only in the Keychain vault** (`com.joeysimhon.aiusage` / `vault`,
+  `WhenUnlocked`). Never in `accounts.json`, `throttle.json`, logs or error text.
+  Error messages must not echo response bodies or tokens.
+- **No logging, no telemetry, no third-party dependencies.** Only HTTPS to the
+  fixed provider hosts.
+- **Be polite to providers**: per-account persisted throttle (4-min min gap),
+  escalating 10–60 min backoff on HTTP 429, one refresh run at a time, no
+  refetch-on-open bursts. Refresh cadence is the 5-min timer.
+- **Validate credentials before saving** (one live usage call).
+- **UI**: native macOS feel — dense rows, no cards, worst-first default with a
+  Worst/Grouped toggle, compact no-scroll popover, account management in
+  Settings only (rename/reorder/remove there), provider favicons as template
+  images, 16 pt menu bar icons / 13 pt system text, green ≤70% / yellow ≤90% /
+  red >90%.
+- **TDD**: core behavior gets a failing test first in `Tests/AIUsageCoreTests`.
+- **Work lands on `main`**; verify with `swift test`, `swift build`,
+  `bash scripts/bundle.sh`, then relaunch `dist/AIUsage.app`.
+- **Don't commit secrets or personal identifiers** (real emails, account/org
+  ids); use `alex@example.com`-style placeholders and fake tokens in fixtures.
+- `AIUsage --render-screens <dir>` writes 2x PNGs of every screen for design
+  review without needing a screenshot permission.
