@@ -126,6 +126,12 @@ private struct AccountSettingsRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .frame(width: 12)
+                .help("Drag to reorder")
+                .accessibilityHidden(true)
             ProviderIcon(provider: account.provider, size: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.label).fontWeight(.medium)
