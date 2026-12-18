@@ -28,9 +28,21 @@ func providerAssetURL(_ provider: Provider) -> URL? {
         ?? Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Assets")
 }
 
-func providerImage(_ provider: Provider) -> Image? {
+@MainActor private var providerNSImageCache: [Provider: NSImage] = [:]
+
+/// Decoded favicon, loaded from disk once and cached.
+@MainActor
+func providerNSImage(_ provider: Provider) -> NSImage? {
+    if let cached = providerNSImageCache[provider] { return cached }
     guard let url = providerAssetURL(provider),
-          let nsImage = NSImage(contentsOf: url) else { return nil }
+          let image = NSImage(contentsOf: url) else { return nil }
+    providerNSImageCache[provider] = image
+    return image
+}
+
+@MainActor
+func providerImage(_ provider: Provider) -> Image? {
+    guard let nsImage = providerNSImage(provider) else { return nil }
     return Image(nsImage: nsImage)
 }
 

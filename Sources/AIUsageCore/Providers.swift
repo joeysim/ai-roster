@@ -104,14 +104,15 @@ public struct ClaudeProvider: UsageProvider {
         if orgID == nil || orgID?.isEmpty == true || plan == nil {
             let (data, response) = try await http.send(webRequest(Self.bootstrapURL))
             try checkStatus(response)
+            let info = UsageParsing.claudeBootstrapInfo(data, preferredOrgID: orgID)
             if orgID == nil || orgID?.isEmpty == true {
-                guard let resolved = UsageParsing.claudeBootstrapOrg(data) else {
+                guard let resolved = info.orgID else {
                     throw ProviderError.decoding("claude org id")
                 }
                 orgID = resolved
             }
             if plan == nil {
-                plan = UsageParsing.claudeBootstrapPlan(data, orgID: orgID)
+                plan = info.plan
             }
         }
         guard let orgID, !orgID.isEmpty else { throw ProviderError.decoding("claude org id") }

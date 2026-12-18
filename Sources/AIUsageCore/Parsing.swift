@@ -147,42 +147,49 @@ public enum UsageParsing {
         return Format.planName(plan)
     }
 
-    /// Org id from claude.ai `/api/bootstrap`: `account.lastActiveOrgId` or
-    /// the first membership's `organization.uuid`.
-    public static func claudeBootstrapOrg(_ data: Data) -> String? {
+    /// Single-parse `/api/bootstrap` reader: resolves the org id
+    /// (`account.lastActiveOrgId`, else `preferredOrgID`, else the first
+    /// membership's `organization.uuid`) and the plan for that org
+    /// (`plan_display_name`, else `plan_display_label`, else a mapped
+    /// `rate_limit_tier`, else `analytics_subscription_plan`).
+    public static func claudeBootstrapInfo(
+        _ data: Data, preferredOrgID: String? = nil
+    ) -> (orgID: String?, plan: String?) {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let account = root["account"] as? [String: Any]
-        else { return nil }
-        if let direct = account["lastActiveOrgId"] as? String, !direct.isEmpty { return direct }
-        return (account["memberships"] as? [[String: Any]])?
-            .compactMap { ($0["organization"] as? [String: Any])?["uuid"] as? String }
-            .first
-    }
+        else { return (nil, nil) }
+        let organizations = (account["memberships"] as? [[String: Any]] ?? [])
+            .compactMap { $0["organization"] as? [String: Any] }
 
-    /// Plan name from claude.ai `/api/bootstrap` for the given org (or the
-    /// first membership): `plan_display_name`, else `plan_display_label`,
-    /// else a mapped `rate_limit_tier`, else `analytics_subscription_plan`.
-    public static func claudeBootstrapPlan(_ data: Data, orgID: String?) -> String? {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let account = root["account"] as? [String: Any],
-              let memberships = account["memberships"] as? [[String: Any]]
-        else { return nil }
-        let organizations = memberships.compactMap { $0["organization"] as? [String: Any] }
-        let org = organizations.first { ($0["uuid"] as? String) == orgID } ?? organizations.first
-        guard let org else { return nil }
-        if let name = org["plan_display_name"] as? String, !name.isEmpty { return name }
-        if let label = org["plan_display_label"] as? String, !label.isEmpty { return label }
-        if let tier = org["rate_limit_tier"] as? String {
-            switch tier.lowercased() {
-            case "default_claude_max_20x": return "Max 20x"
-            case "default_claude_max_5x": return "Max 5x"
-            default: break
+        var orgID: String?
+        if let direct = account["lastActiveOrgId"] as? String, !direct.isEmpty {
+            orgID = direct
+        } else if let preferredOrgID, !preferredOrgID.isEmpty {
+            orgID = preferredOrgID
+        } else {
+            orgID = organizations.first?["uuid"] as? String
+        }
+
+        let wantedOrg = preferredOrgID ?? orgID
+        let org = organizations.first { ($0["uuid"] as? String) == wantedOrg } ?? organizations.first
+        var plan: String?
+        if let org {
+            if let name = org["plan_display_name"] as? String, !name.isEmpty {
+                plan = name
+            } else if let label = org["plan_display_label"] as? String, !label.isEmpty {
+                plan = label
+            } else if let tier = (org["rate_limit_tier"] as? String)?.lowercased() {
+                switch tier {
+                case "default_claude_max_20x": plan = "Max 20x"
+                case "default_claude_max_5x": plan = "Max 5x"
+                default: break
+                }
+            }
+            if plan == nil, let analytics = org["analytics_subscription_plan"] as? String, !analytics.isEmpty {
+                plan = Format.planName(analytics)
             }
         }
-        if let analytics = org["analytics_subscription_plan"] as? String, !analytics.isEmpty {
-            return Format.planName(analytics)
-        }
-        return nil
+        return (orgID, plan)
     }
 
     public static func chatGPTEmail(_ data: Data) -> String? {

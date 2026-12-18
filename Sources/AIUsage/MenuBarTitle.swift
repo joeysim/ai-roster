@@ -8,9 +8,12 @@ import AIUsageCore
 enum MenuBarTitle {
     /// Menu bar metrics per HIG: 16x16 pt template icons, 13 pt system font.
     static let iconSize: CGFloat = 16
+    private static var iconCache: [Provider: NSImage] = [:]
+    private static var cached: (segments: [BarSegment], image: NSImage)?
 
     static func image(for segments: [BarSegment]) -> NSImage? {
         guard !segments.isEmpty else { return nil }
+        if let cached, cached.segments == segments { return cached.image }
         let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
         let attributed = NSMutableAttributedString()
         for (index, segment) in segments.enumerated() {
@@ -45,12 +48,13 @@ enum MenuBarTitle {
             return true
         }
         image.isTemplate = true
+        cached = (segments, image)
         return image
     }
 
     private static func icon(for provider: Provider) -> NSImage? {
-        guard let url = providerAssetURL(provider),
-              let source = NSImage(contentsOf: url) else { return nil }
+        if let cached = iconCache[provider] { return cached }
+        guard let source = providerNSImage(provider) else { return nil }
         let resized = NSImage(size: NSSize(width: iconSize, height: iconSize))
         resized.lockFocus()
         source.draw(
@@ -59,6 +63,7 @@ enum MenuBarTitle {
         )
         resized.unlockFocus()
         resized.isTemplate = true
+        iconCache[provider] = resized
         return resized
     }
 }

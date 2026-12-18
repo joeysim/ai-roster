@@ -29,7 +29,7 @@ struct AIUsageApp: App {
         Task { @MainActor in
             await AppBootstrap.run(service: service)
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(300))
+                try? await Task.sleep(for: .seconds(300), tolerance: .seconds(60))
                 await service.refreshAll()
             }
         }
@@ -66,8 +66,11 @@ enum AppBootstrap {
     static func run(service: UsageService) async {
         let defaults = UserDefaults.standard
         if !defaults.bool(forKey: "didAutoImport") {
+            // Reading Claude Code's keychain item shells out to /usr/bin/security;
+            // run it off the main actor so a slow keychain can't stall launch.
+            let claudeBlob = await readClaudeBlob()
             let items = LocalImport.importAll(
-                claudeBlob: readClaudeBlob(),
+                claudeBlob: claudeBlob,
                 chatGPTBlob: readText(home(".codex/auth.json")),
                 lunaRouteKey: readLunaRouteKey()
             )
@@ -81,22 +84,24 @@ enum AppBootstrap {
         await service.refreshAll()
     }
 
-    static func readClaudeBlob() -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        process.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return nil
-        }
-        guard process.terminationStatus == 0 else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)
+    static func readClaudeBlob() async -> String? {
+        await Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+            process.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            do {
+                try process.run()
+                process.waitUntilExit()
+            } catch {
+                return nil
+            }
+            guard process.terminationStatus == 0 else { return nil }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            return String(data: data, encoding: .utf8)
+        }.value
     }
 
     static func readLunaRouteKey() -> String? {

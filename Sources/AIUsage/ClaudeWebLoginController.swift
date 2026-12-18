@@ -10,7 +10,7 @@ import WebKit
 @MainActor
 final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     static let shared = ClaudeWebLoginController()
-    static let safariUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
+    nonisolated static let safariUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
     private var window: NSWindow?
     private var webView: WKWebView?
     private var statusLabel: NSTextField?
@@ -195,24 +195,28 @@ final class ClaudeWebLoginController: NSObject, NSWindowDelegate, WKNavigationDe
     }
 
     private func resolveIdentity(sessionKey: String, orgID: String?, id: Int) {
+        Task { @MainActor in
+            // Request + 610 KB JSON parse run off the main actor.
+            let email = await Self.fetchAccountEmail(sessionKey: sessionKey)
+            guard id == self.checkID else { return }
+            self.detected = (sessionKey, orgID, email)
+            self.updateStatus(signedInAs: email)
+        }
+    }
+
+    private nonisolated static func fetchAccountEmail(sessionKey: String) async -> String? {
         var request = URLRequest(url: URL(string: "https://claude.ai/api/bootstrap")!)
         request.setValue("sessionKey=\(sessionKey)", forHTTPHeaderField: "Cookie")
         request.setValue("https://claude.ai", forHTTPHeaderField: "Origin")
         request.setValue("https://claude.ai", forHTTPHeaderField: "Referer")
         request.setValue(Self.safariUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("*/*", forHTTPHeaderField: "Accept")
-        Task { @MainActor in
-            var email: String?
-            if let (data, response) = try? await URLSession.shared.data(for: request),
-               (response as? HTTPURLResponse)?.statusCode == 200,
-               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let account = root["account"] as? [String: Any] {
-                email = account["email_address"] as? String
-            }
-            guard id == self.checkID else { return }
-            self.detected = (sessionKey, orgID, email)
-            self.updateStatus(signedInAs: email)
-        }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let account = root["account"] as? [String: Any]
+        else { return nil }
+        return account["email_address"] as? String
     }
 
     private func updateStatus(signedInAs email: String?) {

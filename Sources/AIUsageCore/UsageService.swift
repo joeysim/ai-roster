@@ -32,6 +32,7 @@ public final class UsageService {
     private var refreshTask: Task<Void, Never>?
     private var lastAttempt: [String: Date]
     private var backoffUntil: [String: Date]
+    private var lastPersistedThrottle: ThrottleState
     private static let minGap: TimeInterval = 240
     private static let rateLimitBackoff: TimeInterval = 600
     private static let maxBackoff: TimeInterval = 3600
@@ -53,6 +54,7 @@ public final class UsageService {
         let persisted = throttle.load()
         self.lastAttempt = persisted.lastAttempt
         self.backoffUntil = persisted.backoffUntil
+        self.lastPersistedThrottle = persisted
         self.accounts = store.accounts
         self.readings = Dictionary(
             uniqueKeysWithValues: store.accounts.map { ($0.id, AccountReading()) }
@@ -76,13 +78,18 @@ public final class UsageService {
                 await refresh(account, force: force)
             }
             refreshTask = nil
+            // One throttle write per refresh cycle instead of one per account/outcome.
+            persistThrottle()
         }
         refreshTask = task
         await task.value
     }
 
     private func persistThrottle() {
-        throttle.save(ThrottleState(lastAttempt: lastAttempt, backoffUntil: backoffUntil))
+        let state = ThrottleState(lastAttempt: lastAttempt, backoffUntil: backoffUntil)
+        guard state != lastPersistedThrottle else { return }
+        lastPersistedThrottle = state
+        throttle.save(state)
     }
 
     public func addAccount(provider: Provider, pasted: String, label: String?) async throws {
@@ -313,7 +320,6 @@ public final class UsageService {
             return
         }
         lastAttempt[key] = current
-        persistThrottle()
         let provider = providers[account.provider]
         do {
             guard let provider else { throw ProviderError.decoding("provider") }
@@ -325,7 +331,6 @@ public final class UsageService {
             )
             guard accounts.contains(where: { $0.id == account.id }) else { return }
             backoffUntil[key] = nil
-            persistThrottle()
             if let rotated = result.credential {
                 try credentials.save(rotated, account.id)
             }
@@ -351,7 +356,6 @@ public final class UsageService {
                 let previous = backoffUntil[key].map { max(0, $0.timeIntervalSince(current)) } ?? 0
                 let next = min(Self.maxBackoff, max(Self.rateLimitBackoff, previous * 2))
                 backoffUntil[key] = current.addingTimeInterval(next)
-                persistThrottle()
             }
             let previous = readings[account.id]
             let missing = previous?.reading == nil
