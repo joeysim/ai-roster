@@ -55,7 +55,11 @@ final class UpdateController {
         state = .checking
         do {
             if let release = try await checker.updateAvailable(currentVersion: currentVersion) {
-                state = .available(release)
+                if UserDefaults.standard.bool(forKey: "autoUpdate") {
+                    await install(release)
+                } else {
+                    state = .available(release)
+                }
             } else {
                 state = .upToDate
             }

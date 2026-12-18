@@ -23,7 +23,7 @@ private let releaseJSON = """
 
 @Test func latestReleasePicksZipAsset() async throws {
     let http = StubHTTP { req in
-        #expect(req.url?.absoluteString == "https://api.github.com/repos/joeysim/ai-roster/releases/latest")
+        #expect(req.url?.absoluteString.hasPrefix("https://api.github.com/repos/joeysim/ai-roster/releases/latest?nonce=") == true)
         #expect(req.cachePolicy == .reloadIgnoringLocalCacheData)
         return (200, releaseJSON)
     }

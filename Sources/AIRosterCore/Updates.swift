@@ -75,9 +75,11 @@ public struct UpdateChecker: Sendable {
     }
 
     public func latestRelease() async throws -> ReleaseInfo {
-        let url = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
-        // GitHub answers with `cache-control: public, max-age=60`; a cached
-        // "latest" would hide a release published moments ago.
+        // GitHub answers with `cache-control: public, max-age=60, s-maxage=60`.
+        // Skip the local cache AND add a nonce so the shared edge cache can't
+        // hide a release published moments ago.
+        let nonce = Int(Date().timeIntervalSince1970)
+        let url = URL(string: "https://api.github.com/repos/\(repository)/releases/latest?nonce=\(nonce)")!
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("AI Roster", forHTTPHeaderField: "User-Agent")
